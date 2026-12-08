@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學測倒數100天模擬器｜命運抉擇與百職圖鑑</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 現代校園筆記本風格自訂樣式 */
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8f6f0;
+            background-image: 
+                linear-gradient(to right, rgba(203, 213, 225, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(203, 213, 225, 0.25) 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: #1e293b;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 筆記本活頁孔裝飾 */
+        .notebook-holes {
+            background-image: radial-gradient(circle at 12px 24px, #e2e8f0 5px, transparent 6px);
+            background-size: 100% 48px;
+        }
+
+        /* 卡片陰影與立體感 */
+        .paper-card {
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+        }
+
+        /* 進度條平滑動畫 */
+        .stat-bar-fill {
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* 骰子與檢定動畫 */
+        @keyframes popIn {
+            0% { transform: scale(0.92); opacity: 0; }
+            70% { transform: scale(1.02); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s ease-out forwards;
+        }
+
+        @keyframes pulseBorder {
+            0%, 100% { border-color: rgba(79, 70, 229, 0.35); }
+            50% { border-color: rgba(79, 70, 229, 0.85); }
+        }
+        .event-stage-glow {
+            animation: pulseBorder 3s infinite ease-in-out;
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部導覽與倒數儀表板 -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- 標題與倒數牌 -->
+            <div class="flex items-center gap-3">
+                <div class="bg-rose-600 text-white px-3.5 py-1.5 rounded-xl shadow-sm flex items-center gap-2">
+                    <span class="text-xs font-bold tracking-wider uppercase bg-rose-800/60 px-1.5 py-0.5 rounded">學測倒數</span>
+                    <span id="days-left-display" class="font-mono-num text-2xl sm:text-3xl font-black leading-none">100</span>
+                    <span class="text-sm font-bold">天</span>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-black text-slate-800 tracking-tight flex items-center gap-1.5">
+                        <span>📓 學測百日衝刺筆記</span>
+                        <span id="phase-badge" class="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">基礎打底期</span>
+                    </h1>
+                    <p id="milestone-hint" class="text-xs text-slate-500 font-medium">距離第一次全國模擬考還有 <span class="text-rose-600 font-bold">25</span> 天</p>
+                </div>
+            </div>
+
+            <!-- 功能按鈕群 -->
+            <div class="flex items-center gap-2">
+                <button onclick="openDexModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm transition active:scale-95">
+                    <span>🏆 百職圖鑑</span>
+                    <span id="dex-progress-badge" class="font-mono-num bg-indigo-600 text-white text-xs px-1.5 py-0.5 rounded-md">0/100</span>
+                </button>
+                <button onclick="confirmRestart()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm transition active:scale-95" title="重新開始新一輪百日挑戰">
+                    🔄 重來
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主工作區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- 左側欄（手機版上方）：目前 10 日階段重心 + 雙維度數值與預估級分面板 -->
+        <aside class="lg:col-span-4 space-y-4">
+            <!-- 目前 10 日階段重心狀態卡 -->
+            <div class="paper-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-indigo-600 bg-gradient-to-br from-white to-indigo-50/40">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-black text-indigo-600 tracking-wider uppercase flex items-center gap-1">
+                        <span>🧭 本旬階段重心 (每10天調整)</span>
+                    </span>
+                    <span id="phase-countdown-badge" class="font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">
+                        10 天後更換
+                    </span>
+                </div>
+                <div class="flex items-center gap-2.5 my-1.5">
+                    <span id="current-strategy-icon" class="text-2xl bg-white p-1.5 rounded-xl border border-indigo-100 shadow-sm">🔥</span>
+                    <div>
+                        <h3 id="current-strategy-name" class="font-black text-slate-800 text-sm sm:text-base">全科均衡題海特訓</h3>
+                        <p id="current-strategy-desc" class="text-xs text-slate-500 leading-snug">每日微幅提升全五科能力，穩定推進</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 預估學測總級分卡片 -->
+            <div class="paper-card rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-24 h-24 bg-amber-100/50 rounded-bl-full -z-0"></div>
+                <div class="relative z-10 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">目前模考預估落點</span>
+                        <div class="flex items-baseline gap-2 mt-0.5">
+                            <span id="est-total-score" class="font-mono-num text-3xl font-black text-slate-800">20</span>
+                            <span class="text-sm font-bold text-slate-500">/ 75 級分</span>
+                        </div>
+                    </div>
+                    <div id="est-tier-badge" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200 text-right">
+                        基礎起步階段
+                    </div>
+                </div>
+            </div>
+
+            <!-- 學科能力進度條 -->
+            <div class="paper-card rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+                    <h2 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
+                        <span>📚 學科能力指標</span>
+                        <span class="text-[11px] font-normal text-slate-400">(0~100分 / 換算15級)</span>
+                    </h2>
+                </div>
+                <div id="academic-stats-container" class="space-y-3">
+                    <!-- 由 JS 動態渲染國英數自社 -->
+                </div>
+            </div>
+
+            <!-- 個人特質與身心狀態進度條 -->
+            <div class="paper-card rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+                    <h2 class="font-black text-slate-800 text-sm flex items-center gap-1.5">
+                        <span>🧠 身心狀態與核心特質</span>
+                    </h2>
+                    <span id="health-warning" class="hidden text-xs font-bold text-rose-600 animate-pulse">⚠️ 體力過低警告</span>
+                </div>
+                <div id="trait-stats-container" class="space-y-3">
+                    <!-- 由 JS 動態渲染體力、心態、專注、創造、社交 -->
+                </div>
+            </div>
+        </aside>
+
+        <!-- 右側欄（手機版下方）：絕對主角「今日校園隨機事件舞台」與日誌 -->
+        <section class="lg:col-span-8 space-y-5">
+            
+            <!-- 核心主舞台：今日校園事件卡片 (Daily Event Stage) -->
+            <div id="event-stage" class="paper-card rounded-3xl p-6 sm:p-8 border-2 border-indigo-200 event-stage-glow relative overflow-hidden">
+                <!-- 裝飾背景水波紋 -->
+                <div class="absolute -top-12 -right-12 w-40 h-40 bg-indigo-50 rounded-full pointer-events-none"></div>
+
+                <!-- 事件頂部標籤與日期 -->
+                <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <span id="event-category-tag" class="text-xs sm:text-sm font-black px-3 py-1 rounded-xl bg-indigo-600 text-white shadow-sm">📌 誓師起點</span>
+                        <span id="event-sub-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">今日主線抉擇</span>
+                    </div>
+                    <span id="event-day-label" class="font-mono-num text-xs sm:text-sm font-black text-slate-500 bg-slate-100 px-3 py-1 rounded-lg">DAY 1 / 100</span>
+                </div>
+
+                <!-- 事件標題與情境敘述 -->
+                <div class="relative z-10 mb-6">
+                    <h2 id="event-title" class="text-xl sm:text-2xl font-black text-slate-900 mb-3 leading-snug">倒數第 100 天的誓師大會</h2>
+                    <div class="bg-slate-50/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
+                        <p id="event-desc" class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                            黑板右上角寫上了紅色的「100」。班導師在台上慷慨激昂地發下衝刺計畫表，教室裡瀰漫著緊張又帶點興奮的氣氛。你決定如何開啟這百日征途的第一步？
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 選項按鈕區 -->
+                <div class="relative z-10">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                        <span>👇 請選擇你的行動（影響數值與未來職業走向）</span>
+                    </p>
+                    <div id="event-choices" class="space-y-3">
+                        <!-- 動態生成選項 -->
+                    </div>
+                </div>
+
+                <!-- 檢定戰報與結果回饋區（選擇後顯示） -->
+                <div id="event-outcome-box" class="hidden relative z-10 mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/40 border-2 border-indigo-200 animate-pop">
+                    <div id="check-result-banner" class="hidden mb-3 pb-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <span id="check-formula-text" class="font-mono-num text-xs sm:text-sm font-bold text-slate-700"></span>
+                        <span id="check-badge" class="text-xs sm:text-sm font-black px-3 py-0.5 rounded-full"></span>
+                    </div>
+                    <p id="outcome-narrative" class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed mb-3"></p>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div id="outcome-stat-deltas" class="flex flex-wrap gap-1.5"></div>
+                        <div id="passive-stat-note" class="text-[11px] font-medium text-slate-500"></div>
+                    </div>
+                </div>
+
+                <!-- 底部日程推進控制列 -->
+                <div class="relative z-10 mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                    <span id="action-hint-text" class="text-xs font-bold text-indigo-600">
+                        💡 請先點擊上方任一選項完成今日抉擇
+                    </span>
+                    <div class="flex items-center gap-2.5 ml-auto">
+                        <button id="btn-fast-phase" onclick="fastForwardToNextPhase()" class="px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-amber-900 border border-amber-300 font-bold text-xs sm:text-sm transition active:scale-95" title="依本旬重心自動處理日常事件並快進至下次重心更換日">
+                            ⏩ 快進至下次重心調整
+                        </button>
+                        <button id="btn-next-day" onclick="advanceDay()" disabled class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-sm sm:text-base shadow-md transition active:scale-95 flex items-center gap-2">
+                            <span>進入下一天</span>
+                            <span>➔</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 過往事件紀錄捲軸 (Log) -->
+            <div class="paper-card rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h3 class="text-sm font-black text-slate-700 flex items-center gap-1.5">
+                        <span>✍️ 百日校園事件手札</span>
+                    </h3>
+                    <span class="text-xs text-slate-400">最新紀錄在最上方</span>
+                </div>
+                <div id="adventure-log" class="max-h-48 overflow-y-auto space-y-2 pr-1 text-xs sm:text-sm">
+                    <!-- 動態加入日誌條目 -->
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 每 10 天階段方針規劃面板 (10-Day Phase Strategy Modal) -->
+    <div id="phase-strategy-modal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border-2 border-indigo-200 my-auto animate-pop">
+            <div class="text-center mb-5">
+                <span id="phase-modal-badge" class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 font-black text-xs mb-2">
+                    🗓️ 新階段開始・每 10 日方針規劃
+                </span>
+                <h2 id="phase-modal-title" class="text-2xl font-black text-slate-900">決定未來 10 天的學習與生活重心</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                    選定後將鎖定 10 天，每天結算時提供微幅被動成長（下次可調整日：<span id="phase-next-day-label" class="font-bold text-indigo-600">倒數 90 天</span>）
+                </p>
+            </div>
+
+            <div id="phase-strategy-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                <!-- 動態產生 6 種階段重心卡片 -->
+            </div>
+
+            <button onclick="confirmPhaseStrategy()" class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow-md transition active:scale-98">
+                確認本旬重心，開始今日校園生活！
+            </button>
+        </div>
+    </div>
+
+    <!-- 模擬考成績單彈窗 -->
+    <div id="mock-exam-modal" class="hidden fixed inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border-2 border-rose-200 my-auto animate-pop">
+            <div class="text-center mb-4">
+                <span class="inline-block px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-black text-xs mb-2">
+                    📊 全國高中聯合模擬考
+                </span>
+                <h2 id="mock-exam-title" class="text-2xl font-black text-slate-900">第一次全國模擬考成績單</h2>
+            </div>
+            <div id="mock-exam-scores" class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2.5 mb-4">
+                <!-- 由 JS 動態填入各科級分 -->
+            </div>
+            <div id="mock-exam-comment" class="bg-amber-50 rounded-2xl p-4 border border-amber-200 text-amber-950 text-xs sm:text-sm leading-relaxed mb-5">
+                <!-- 考場心態檢定與導師建議 -->
+            </div>
+            <button onclick="closeMockExamModal()" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm sm:text-base shadow-md transition active:scale-98">
+                收下成績單，繼續衝刺！
+            </button>
+        </div>
+    </div>
+
+    <!-- 第 0 天學測最終放榜與職業分配彈窗 -->
+    <div id="ending-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border-2 border-amber-300 my-auto animate-pop relative overflow-hidden">
+            <div class="text-center mb-4">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-black text-xs mb-2">
+                    🎓 學測放榜・百日征途終章
+                </span>
+                <div class="flex items-center justify-center gap-2 flex-wrap mb-1">
+                    <span id="ending-domain-label" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-200">💻 尖端科技領域</span>
+                    <span id="ending-rarity-badge" class="px-2.5 py-0.5 rounded-md text-xs font-black bg-purple-100 text-purple-800">SSR 傳說頂尖職涯</span>
+                    <span id="ending-new-unlock" class="hidden px-2.5 py-0.5 rounded-md text-xs font-black bg-rose-600 text-white animate-pulse">✨ 新職業解鎖！</span>
+                </div>
+                <h2 id="ending-career-title" class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">首席人工智慧架構師</h2>
+                <p id="ending-career-id" class="font-mono-num text-xs text-slate-400 mt-0.5">圖鑑編號 #001 / 100</p>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 mb-4">
+                <p id="ending-career-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+            </div>
+
+            <!-- 五科最終學測級分 -->
+            <div class="mb-5">
+                <div class="flex items-center justify-between text-xs font-bold text-slate-600 mb-2">
+                    <span>📜 學測最終成績單</span>
+                    <span id="ending-total-score" class="font-mono-num text-rose-600 font-black">總級分：0 / 75 級</span>
+                </div>
+                <div id="ending-subject-grid" class="grid grid-cols-5 gap-2 text-center">
+                    <!-- 國英數自社級分格子 -->
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="openDexModal()" class="py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-black text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                    <span>🏆 查看百職圖鑑</span>
+                    <span id="ending-dex-count" class="font-mono-num bg-indigo-600 text-white px-1.5 py-0.5 rounded text-xs">1/100</span>
+                </button>
+                <button onclick="restartGame()" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-md transition">
+                    🔄 再戰一次百日衝刺
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 百職圖鑑彈窗 -->
+    <div id="dex-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-pop">
+            <div class="bg-white px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
+                        <span>🏆 學測百職圖鑑</span>
+                        <span id="dex-modal-counter" class="font-mono-num text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">0 / 100 (0%)</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">培養不同學科與特質組合，解鎖全部 100 種未來職業結局！</p>
+                </div>
+                <button onclick="closeDexModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-black flex items-center justify-center transition">✕</button>
+            </div>
+
+            <!-- 領域篩選頁籤 -->
+            <div id="dex-domain-tabs" class="bg-white px-6 py-2.5 border-b border-slate-200 flex items-center gap-2 overflow-x-auto shrink-0">
+                <!-- 動態產生領域按鈕 -->
+            </div>
+
+            <!-- 職業卡片網格 -->
+            <div id="dex-grid-container" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 flex-1">
+                <!-- 動態產生 100 張職業卡 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 重新開始確認彈窗（取代原生 confirm()） -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center animate-pop">
+            <div class="text-3xl mb-2">🔄</div>
+            <h3 class="text-lg font-black text-slate-900 mb-1">確定要重新開始嗎？</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-5">本輪的倒數天數與數值將會重置，但已解鎖的「百職圖鑑」紀錄會永久保留！</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">取消</button>
+                <button onclick="restartGame()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm transition">確定重來</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 輕量提示氣泡 (Toast) -->
+    <div id="toast-box" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl shadow-xl border border-slate-700 text-xs sm:text-sm font-bold flex items-center gap-2 animate-pop pointer-events-none">
+        <span id="toast-msg">提示訊息</span>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * 1. 十大職業領域與 100 種職業完整資料庫
+     * ============================================================================
+     */
+    const DOMAINS = [
+        { id: 'tech', name: '尖端科技', icon: '💻' },
+        { id: 'med', name: '醫療生技', icon: '🩺' },
+        { id: 'biz', name: '商業金融', icon: '📈' },
+        { id: 'law', name: '法律公職', icon: '⚖️' },
+        { id: 'art', name: '設計藝術', icon: '🎨' },
+        { id: 'media', name: '傳播媒體', icon: '🎬' },
+        { id: 'edu', name: '教育學術', icon: '🎓' },
+        { id: 'eng', name: '工程建築', icon: '🏗️' },
+        { id: 'hosp', name: '餐飲觀光', icon: '🍽️' },
+        { id: 'free', name: '新興自由業', icon: '🚀' }
+    ];
+
+    // 100 種職業完整定義：重新校準低幅度數值成長曲線的門檻 (minScore 對應合理努力可達成區間)
+    const CAREERS_DB = [
+        // --- 1. 尖端科技 (001 - 010) ---
+        { id: 1, domain: 'tech', title: '首席人工智慧架構師', rarity: 'SSR', minScore: 60, prefSub: ['math', 'sci', 'eng'], prefTrait: ['focus', 'creativity'], desc: '憑藉頂尖的數理邏輯與創造力，你在全球科技巨頭主導次世代大語言模型研發，成為改變人類文明的關鍵推手。' },
+        { id: 2, domain: 'tech', title: '護國神山製程研發工程師', rarity: 'SR', minScore: 54, prefSub: ['sci', 'math'], prefTrait: ['focus', 'mindset'], desc: '熬過百日苦讀的你，進入世界頂尖半導體晶圓廠，在奈米級的微縮世界裡守護台灣科技命脈，年薪羨煞旁人。' },
+        { id: 3, domain: 'tech', title: '白帽資安滲透測試專家', rarity: 'SR', minScore: 48, prefSub: ['math', 'eng'], prefTrait: ['focus', 'creativity'], desc: '你擅長逆向思考與系統漏洞挖掘，受聘於各大金融與政府機構，在無聲的網路戰場中擔任數位守護神。' },
+        { id: 4, domain: 'tech', title: '量化交易演算法工程師', rarity: 'SSR', minScore: 59, prefSub: ['math', 'sci'], prefTrait: ['mindset', 'focus'], desc: '將高超的數學建模能力投入華爾街與亞洲金融中心，你寫出的高頻交易程式每秒都在為你創造驚人財富。' },
+        { id: 5, domain: 'tech', title: '跨國雲端架構師', rarity: 'R', minScore: 45, prefSub: ['eng', 'math'], prefTrait: ['social', 'focus'], desc: '兼具英文溝通與技術實力，你協助上百家跨國企業完成數位轉型，經常往返東京、矽谷與台北之間。' },
+        { id: 6, domain: 'tech', title: '3A級遊戲引擎開發者', rarity: 'SR', minScore: 44, prefSub: ['math', 'sci'], prefTrait: ['creativity', 'focus'], desc: '把對遊戲的熱愛轉化為物理引擎與光影渲染演算法，你參與製作的奇幻大作在國際遊戲大獎上橫掃獎項。' },
+        { id: 7, domain: 'tech', title: '區塊鏈與去中心化協議開發者', rarity: 'R', minScore: 42, prefSub: ['math', 'eng'], prefTrait: ['creativity', 'mindset'], desc: '不甘於傳統框架的你，投身密碼學與 Web3 協定開發，在波動劇烈的科技浪潮中建立自己的技術聲望。' },
+        { id: 8, domain: 'tech', title: '全端網頁與系統工程師', rarity: 'N', minScore: 34, prefSub: ['math', 'eng'], prefTrait: ['focus'], desc: '腳踏實地掌握前後端開發技術，你成為新創公司最可靠的核心開發者，用穩健的程式碼撐起產品日常運作。' },
+        { id: 9, domain: 'tech', title: '企業資訊系統維運工程師', rarity: 'N', minScore: 26, prefSub: ['sci', 'math'], prefTrait: ['mindset'], desc: '憑藉冷靜沉著的性格，你守護著企業機房與伺服器24小時不中斷，乖乖牌永遠是你電腦主機上最神聖的護身符。' },
+        { id: 10, domain: 'tech', title: '機器人與自動駕駛控制工程師', rarity: 'SR', minScore: 52, prefSub: ['sci', 'math'], prefTrait: ['creativity', 'focus'], desc: '結合感測器融合與動態控制理論，你設計的智慧機器人與無人車正行駛在未來城市的街道上。' },
+
+        // --- 2. 醫療生技 (011 - 020) ---
+        { id: 11, domain: 'med', title: '醫學中心神經外科主治醫師', rarity: 'SSR', minScore: 63, prefSub: ['sci', 'eng', 'math'], prefTrait: ['mindset', 'stamina', 'focus'], desc: '學測頂尖高分的傳奇！你憑藉鋼鐵般的體力與毫釐不差的專注度，在顯微鏡下拯救無數重症患者的生命。' },
+        { id: 12, domain: 'med', title: '美學牙醫診所院長', rarity: 'SSR', minScore: 60, prefSub: ['sci', 'math'], prefTrait: ['creativity', 'social'], desc: '結合精密醫療技術與美感設計，你不僅醫治牙疾，更為無數患者重塑自信笑容，成為口碑極佳的知名院長。' },
+        { id: 13, domain: 'med', title: '精準醫療基因編輯研究員', rarity: 'SR', minScore: 54, prefSub: ['sci', 'eng'], prefTrait: ['focus', 'creativity'], desc: '你致力於 CRISPR 基因療法與癌症標靶藥物研發，在國際頂尖期刊發表突破性論文，改寫現代醫學史。' },
+        { id: 14, domain: 'med', title: '臨床藥師與新藥審查專家', rarity: 'SR', minScore: 49, prefSub: ['sci', 'eng'], prefTrait: ['focus', 'mindset'], desc: '對藥物化學瞭若指掌的你，成為醫療團隊中最嚴謹的用藥守門員，為每一位病患把關藥物安全。' },
+        { id: 15, domain: 'med', title: '職業運動隊隨隊物理治療師', rarity: 'R', minScore: 40, prefSub: ['sci'], prefTrait: ['stamina', 'social'], desc: '充沛的體力與解剖學知識讓你成為頂尖運動員最信任的夥伴，陪伴國手們走過傷痛低谷、重返榮耀賽場。' },
+        { id: 16, domain: 'med', title: '急診室資深護理長', rarity: 'R', minScore: 38, prefSub: ['sci'], prefTrait: ['stamina', 'mindset', 'social'], desc: '在分秒必爭的急診第一線，你擁有過人的抗壓性與同理心，總能冷靜指揮團隊從死神手中搶回寶貴生命。' },
+        { id: 17, domain: 'med', title: '臨床諮商心理師', rarity: 'SR', minScore: 46, prefSub: ['chi', 'soc'], prefTrait: ['social', 'mindset'], desc: '細膩的文字感受力與溫暖的傾聽技巧，使你成為現代高壓社會裡的心靈燈塔，陪伴無數迷惘靈魂走出陰霾。' },
+        { id: 18, domain: 'med', title: '寵物專科獸醫師', rarity: 'SR', minScore: 52, prefSub: ['sci', 'eng'], prefTrait: ['mindset', 'social'], desc: '你將對生命的熱愛化為專業醫術，成為毛小孩與飼主們心中最溫柔可靠的守護天使。' },
+        { id: 19, domain: 'med', title: '醫學檢驗與生技品管師', rarity: 'N', minScore: 32, prefSub: ['sci'], prefTrait: ['focus'], desc: '在實驗室裡精準操作每一項生化檢測，你用嚴謹的數據為臨床醫師提供最關鍵的診斷依據。' },
+        { id: 20, domain: 'med', title: '健康管理與精準營養師', rarity: 'N', minScore: 35, prefSub: ['sci', 'soc'], prefTrait: ['social'], desc: '擅長溝通與生活科學的你，為企業高管與大眾量身打造健康飲食計畫，引領預防醫學新風潮。' },
+
+        // --- 3. 商業金融 (021 - 030) ---
+        { id: 21, domain: 'biz', title: '國際投資銀行併購部董事', rarity: 'SSR', minScore: 59, prefSub: ['eng', 'math', 'soc'], prefTrait: ['social', 'mindset', 'stamina'], desc: '流利的外語、敏銳的數字嗅覺與超強抗壓性，讓你在跨國企業百億併購案中運籌帷幄，成為金融圈風雲人物。' },
+        { id: 22, domain: 'biz', title: '頂尖管顧公司策略合夥人', rarity: 'SSR', minScore: 58, prefSub: ['eng', 'soc', 'math'], prefTrait: ['social', 'focus'], desc: '你擁有拆解複雜商業難題的頂尖邏輯，專門為 Fortune 500 企業診斷轉型策略，是商界爭相諮詢的智囊。' },
+        { id: 23, domain: 'biz', title: '精算師與風險管理總監', rarity: 'SR', minScore: 53, prefSub: ['math', 'eng'], prefTrait: ['focus', 'mindset'], desc: '通過層層魔鬼精算考試，你能從海量機率模型中預見未來風險，是大型金控集團不可或缺的定海神針。' },
+        { id: 24, domain: 'biz', title: '科技獨角獸創投合夥人', rarity: 'SR', minScore: 50, prefSub: ['soc', 'eng'], prefTrait: ['social', 'creativity'], desc: '具備獨到眼光與廣闊人脈的你，總能在車庫創業階段就發掘出下一個改變世界的獨角獸企業。' },
+        { id: 25, domain: 'biz', title: '全球品牌行銷總監', rarity: 'R', minScore: 44, prefSub: ['chi', 'eng', 'soc'], prefTrait: ['creativity', 'social'], desc: '深諳消費者心理與市場趨勢，你策劃的每一次品牌活動都能引爆社群話題，讓產品市佔率節節攀升。' },
+        { id: 26, domain: 'biz', title: '四大會計師事務所審計合夥人', rarity: 'R', minScore: 46, prefSub: ['math', 'soc'], prefTrait: ['focus', 'stamina'], desc: '在無數財報數字中抽絲剝繭，你以極高的專業操守與耐力，成為資本市場透明度最堅實的維護者。' },
+        { id: 27, domain: 'biz', title: '跨境電商營運創業家', rarity: 'R', minScore: 37, prefSub: ['eng', 'soc'], prefTrait: ['creativity', 'mindset'], desc: '不拘泥於傳統升學路徑，你憑藉靈活商業頭腦與執行力，打造出將台灣優質商品賣向全世界的電商帝國。' },
+        { id: 28, domain: 'biz', title: '私人銀行財富管理顧問', rarity: 'N', minScore: 39, prefSub: ['soc', 'math'], prefTrait: ['social'], desc: '親切得體的談吐加上穩健的資產配置知識，讓你贏得高資產客戶的深度信任，業績長年穩居冠軍。' },
+        { id: 29, domain: 'biz', title: '企業人資長與組織發展顧問', rarity: 'N', minScore: 38, prefSub: ['chi', 'soc'], prefTrait: ['social', 'mindset'], desc: '懂得識人與激勵團隊的你，為大型企業建立高效且溫暖的職場文化，成為員工與管理層之間的最佳橋樑。' },
+        { id: 30, domain: 'biz', title: '金牌房地產與商用不動產經紀', rarity: 'N', minScore: 24, prefSub: ['soc'], prefTrait: ['social', 'stamina'], desc: '憑藉驚人的勤奮與社交手腕，你對城市每條街廓的商機瞭如指掌，靠著成交大型商辦累積出可觀身家。' },
+
+        // --- 4. 法律公職 (031 - 040) ---
+        { id: 31, domain: 'law', title: '跨國商務與智慧財產權大律師', rarity: 'SSR', minScore: 58, prefSub: ['chi', 'eng', 'soc'], prefTrait: ['focus', 'social', 'mindset'], desc: '精通法條邏輯與國際商務談判，你在跨國專利大戰與商業仲裁中屢戰屢勝，是企業界重金禮聘的王牌律師。' },
+        { id: 32, domain: 'law', title: '打擊貪腐特偵檢察官', rarity: 'SR', minScore: 54, prefSub: ['chi', 'soc'], prefTrait: ['mindset', 'focus'], desc: '正義感爆棚且邏輯嚴密的你，無懼權勢壓力，在卷宗與證據中追查真相，守護社會最後一道公平防線。' },
+        { id: 33, domain: 'law', title: '駐外特命全權外交官', rarity: 'SSR', minScore: 56, prefSub: ['eng', 'soc', 'chi'], prefTrait: ['social', 'mindset'], desc: '在國際外交舞台上折衝樽俎，你以優雅機智的談判手腕為國家拓展國際空間，足跡遍及世界各大首都。' },
+        { id: 34, domain: 'law', title: '地方法院民事庭法官', rarity: 'SR', minScore: 52, prefSub: ['chi', 'soc'], prefTrait: ['focus', 'mindset'], desc: '冷靜客觀、明察秋毫，你在法槌起落之間定分止爭，用充滿溫度與法理的判決書化解人間紛擾。' },
+        { id: 35, domain: 'law', title: '公益人權與環境訴訟律師', rarity: 'R', minScore: 46, prefSub: ['chi', 'soc'], prefTrait: ['social', 'mindset'], desc: '你選擇站在弱勢與土地這一邊，奔走於法庭與街頭之間，用法律專業推動制度改革與環境正義。' },
+        { id: 36, domain: 'law', title: '中央部會政策規劃幕僚', rarity: 'R', minScore: 44, prefSub: ['soc', 'chi'], prefTrait: ['focus', 'social'], desc: '具備宏觀社會視野與政策分析能力，你參與起草的民生與科技法案，正深刻影響著數百萬人的日常生活。' },
+        { id: 37, domain: 'law', title: '刑事鑑識與犯罪現場調查官', rarity: 'R', minScore: 42, prefSub: ['sci', 'soc'], prefTrait: ['focus', 'mindset'], desc: '結合自然科學採證與犯罪心理推理，你讓微物證據開口說話，協助偵破多起懸而未決的重大刑案。' },
+        { id: 38, domain: 'law', title: '企業法務與合規長', rarity: 'N', minScore: 40, prefSub: ['soc', 'eng'], prefTrait: ['focus'], desc: '在企業擴張前預先排除法律地雷，你穩健專業的法務建議讓公司在競爭激烈的市場中安心前行。' },
+        { id: 39, domain: 'law', title: '海關關務與國際貿易稽核官', rarity: 'N', minScore: 34, prefSub: ['eng', 'soc'], prefTrait: ['focus'], desc: '駐守國境大門，你憑藉細心與專業法規知識查緝走私、把關進出口貿易秩序，過著安穩且具使命感的生活。' },
+        { id: 40, domain: 'law', title: '基層里長與地方創生推動者', rarity: 'N', minScore: 22, prefSub: ['soc', 'chi'], prefTrait: ['social', 'stamina'], desc: '熱心助人、接地氣的你成為鄰里間最受愛戴的大家長，成功結合地方文化與社區營造，活絡了整座小鎮。' },
+
+        // --- 5. 設計藝術 (041 - 050) ---
+        { id: 41, domain: 'art', title: '國際時裝週獨立品牌設計師', rarity: 'SSR', minScore: 46, prefSub: ['chi', 'eng'], prefTrait: ['creativity', 'mindset'], desc: '天馬行空的創造力與獨特東方美學，讓你的服裝系列登上巴黎與米蘭時裝週舞台，成為國際時尚界新寵。' },
+        { id: 42, domain: 'art', title: '頂級消費電子工業設計總監', rarity: 'SR', minScore: 49, prefSub: ['sci', 'math'], prefTrait: ['creativity', 'focus'], desc: '兼顧人體工學、材料科學與極簡美學，你設計的科技產品屢獲德國紅點與 iF 設計金獎，風靡全球消費者。' },
+        { id: 43, domain: 'art', title: '使用者體驗 (UX) 設計策略師', rarity: 'R', minScore: 42, prefSub: ['soc', 'eng'], prefTrait: ['creativity', 'social'], desc: '深入洞察人類行為與數位介面互動，你優化的 App 設計讓上千萬用戶每天都享受著流暢直覺的數位體驗。' },
+        { id: 44, domain: 'art', title: '國家級交響樂團首席小提琴手', rarity: 'SSR', minScore: 48, prefSub: ['chi', 'eng'], prefTrait: ['focus', 'mindset'], desc: '長年如一日的自律與藝術天賦，讓你的琴聲在國際音樂廳中迴盪，用純粹的音樂感動無數觀眾的心靈。' },
+        { id: 45, domain: 'art', title: '國際雙年展當代視覺藝術家', rarity: 'SR', minScore: 40, prefSub: ['chi', 'soc'], prefTrait: ['creativity', 'mindset'], desc: '不隨波逐流的你以裝置藝術與新媒體創作探討當代社會議題，作品獲世界各地美術館永久典藏。' },
+        { id: 46, domain: 'art', title: '豪宅與商業空間室內設計師', rarity: 'R', minScore: 37, prefSub: ['math'], prefTrait: ['creativity', 'social'], desc: '善於運用光影、材質與空間比例，你為無數家庭與品牌打造出兼具美感與機能的夢想生活場域。' },
+        { id: 47, domain: 'art', title: '暢銷奇幻小說家與漫畫原作', rarity: 'SR', minScore: 40, prefSub: ['chi', 'soc'], prefTrait: ['creativity', 'focus'], desc: '腦海中擁有無窮無盡的世界觀與動人故事，你的作品不僅暢銷百萬冊，更被改編成動畫與影集席捲亞洲。' },
+        { id: 48, domain: 'art', title: '好萊塢級角色概念與特效美術師', rarity: 'R', minScore: 39, prefSub: ['eng'], prefTrait: ['creativity', 'focus'], desc: '憑藉驚人的繪畫功力與想像力，你筆下的奇幻生物與未來都市在大銀幕上栩栩如生，震撼全球影迷。' },
+        { id: 49, domain: 'art', title: '品牌視覺識別 (VI) 平面設計師', rarity: 'N', minScore: 30, prefSub: ['chi'], prefTrait: ['creativity'], desc: '對字體、排版與色彩有著極致敏銳度，你為各大活動與品牌設計的主視覺海報總能讓人一眼難忘。' },
+        { id: 50, domain: 'art', title: '獨立手作陶藝與生活選物主理人', rarity: 'N', minScore: 22, prefSub: ['chi'], prefTrait: ['creativity', 'mindset'], desc: '在充滿陽光的工作室裡揉捏陶土、燒製器皿，你用雙手傳遞溫潤的生活美學，過著自在而富足的職人生活。' },
+
+        // --- 6. 傳播媒體 (051 - 060) ---
+        { id: 51, domain: 'media', title: '坎城影展得獎電影導演', rarity: 'SSR', minScore: 50, prefSub: ['chi', 'soc', 'eng'], prefTrait: ['creativity', 'social', 'mindset'], desc: '敏銳的人文關懷與獨特鏡頭語言，讓你執導的電影在國際三大影展大放異彩，成為華語影壇的代表人物。' },
+        { id: 52, domain: 'media', title: '戰地與國際深度調查記者', rarity: 'SR', minScore: 48, prefSub: ['eng', 'soc', 'chi'], prefTrait: ['stamina', 'mindset', 'social'], desc: '背著相機與筆電深入全球新聞最前線，你用真實且具穿透力的報導揭開真相，榮獲國際新聞大獎肯定。' },
+        { id: 53, domain: 'media', title: '黃金時段新聞主播與政論主持人', rarity: 'SR', minScore: 46, prefSub: ['chi', 'soc'], prefTrait: ['social', 'mindset'], desc: '字正腔圓、反應敏捷，你在攝影棚內冷靜剖析國內外大事，成為家家戶戶晚餐時間最信賴的新聞面孔。' },
+        { id: 54, domain: 'media', title: '現象級綜藝與實境秀王牌製作人', rarity: 'R', minScore: 39, prefSub: ['soc', 'chi'], prefTrait: ['creativity', 'social', 'stamina'], desc: '精準掌握大眾娛樂脈動與節奏，你策劃的實境節目創下驚人收視與網路討論度，捧紅無數新生代藝人。' },
+        { id: 55, domain: 'media', title: '億萬串流金曲音樂製作人', rarity: 'SR', minScore: 40, prefSub: ['chi', 'eng'], prefTrait: ['creativity', 'focus'], desc: '將旋律、編曲與現代數位音效完美融合，你操刀製作的專輯橫掃金曲獎，每一首副歌都在街頭巷尾傳唱。' },
+        { id: 56, domain: 'media', title: '危機公關與企業發言人', rarity: 'R', minScore: 44, prefSub: ['chi', 'soc'], prefTrait: ['social', 'mindset'], desc: '在輿論風暴中心依然保持從容微笑，你憑藉高超的語言藝術與危機處理手腕，一次次化險為夷。' },
+        { id: 57, domain: 'media', title: '百萬訂閱知識型 YouTuber', rarity: 'R', minScore: 40, prefSub: ['chi', 'sci', 'soc'], prefTrait: ['creativity', 'social'], desc: '把艱澀的學科知識轉化為幽默易懂的影片，你成為網路世代最受歡迎的知識傳播者，影響力遍及華語圈。' },
+        { id: 58, domain: 'media', title: '廣告創意文案指導', rarity: 'N', minScore: 35, prefSub: ['chi'], prefTrait: ['creativity'], desc: '總能寫出直擊人心的金句 Slogan，你策劃的廣告文案在捷運站與社群媒體上引發廣大共鳴與轉發。' },
+        { id: 59, domain: 'media', title: '體育賽事熱血轉播主播', rarity: 'N', minScore: 32, prefSub: ['chi', 'eng'], prefTrait: ['social', 'stamina'], desc: '對各項運動數據如數家珍，你在關鍵逆轉勝時刻的激昂播報聲，成為無數球迷心中永難忘懷的經典回憶。' },
+        { id: 60, domain: 'media', title: '獨立出版編輯與文化策展人', rarity: 'N', minScore: 37, prefSub: ['chi', 'soc'], prefTrait: ['creativity', 'focus'], desc: '在數位時代依然堅守紙本閱讀的溫度，你發掘出多部叫好又叫座的本土文學作品，為文化界注入活水。' },
+
+        // --- 7. 教育學術 (061 - 070) ---
+        { id: 61, domain: 'edu', title: '中央研究院最年輕院士', rarity: 'SSR', minScore: 61, prefSub: ['sci', 'math', 'eng'], prefTrait: ['focus', 'creativity', 'mindset'], desc: '從學測榜首一路攻讀至世界名校博士，你在基礎科學領域提出顛覆性理論，成為台灣學術界的最高榮譽象徵。' },
+        { id: 62, domain: 'edu', title: '頂尖大學人氣通識教授', rarity: 'SR', minScore: 54, prefSub: ['soc', 'chi', 'eng'], prefTrait: ['social', 'focus'], desc: '你的課堂永遠座無虛席、選課系統秒殺！你用幽默風趣的方式啟發無數大學生思考人生與社會的真諦。' },
+        { id: 63, domain: 'edu', title: '補教界數學天王名師', rarity: 'SR', minScore: 48, prefSub: ['math'], prefTrait: ['social', 'stamina'], desc: '當年自己也走過學測苦海，如今你用獨創的秒殺解題口訣與熱血演說，每年帶領上萬名考生攻克數學難關。' },
+        { id: 64, domain: 'edu', title: '考古學家與古文明探險學者', rarity: 'R', minScore: 44, prefSub: ['soc', 'eng'], prefTrait: ['stamina', 'focus'], desc: '帶著對歷史的無比熱情，你深入南島語族遺址與絲路古城進行田野發掘，讓塵封千年的文明重見天日。' },
+        { id: 65, domain: 'edu', title: '教育科技 (EdTech) 學習平台創辦人', rarity: 'R', minScore: 46, prefSub: ['math', 'eng'], prefTrait: ['creativity', 'social'], desc: '有感於傳統填鴨教育的痛點，你開發出結合 AI 個人化診斷的線上學習系統，讓偏鄉學生也能享有頂尖教育資源。' },
+        { id: 66, domain: 'edu', title: '高中熱血班導師與升學輔導主任', rarity: 'N', minScore: 40, prefSub: ['chi', 'soc'], prefTrait: ['social', 'mindset'], desc: '你回到母校執教，在學測倒數100天時陪伴在學生身旁加油打氣，成為無數青春歲月裡最溫暖的引路人。' },
+        { id: 67, domain: 'edu', title: '國際語言學校多語同步口譯員', rarity: 'SR', minScore: 50, prefSub: ['eng', 'chi'], prefTrait: ['focus', 'mindset'], desc: '精通中英日三語，你在國際高峰會的口譯箱內展現驚人的瞬間記憶與轉換能力，被譽為神級口譯大師。' },
+        { id: 68, domain: 'edu', title: '偏鄉實驗小學創新教育教師', rarity: 'N', minScore: 35, prefSub: ['chi', 'sci'], prefTrait: ['creativity', 'stamina'], desc: '把整座山林與溪流變成自然教室，你帶領孩子在探索中快樂學習，獲頒全國師鐸獎殊榮。' },
+        { id: 69, domain: 'edu', title: '天文台科普推廣員與觀星導覽師', rarity: 'N', minScore: 37, prefSub: ['sci'], prefTrait: ['social', 'creativity'], desc: '在高山天文台仰望浩瀚銀河，你用生動的故事為大人小孩解說星座與黑洞奧秘，點燃無數人對宇宙的好奇心。' },
+        { id: 70, domain: 'edu', title: '國家圖書館古籍修復師', rarity: 'R', minScore: 39, prefSub: ['chi'], prefTrait: ['focus', 'mindset'], desc: '在靜謐的修復室裡手持毛筆與漿糊，你以極致的耐心修補百年線裝古書，讓珍貴歷史文獻得以流傳後世。' },
+
+        // --- 8. 工程建築 (071 - 080) ---
+        { id: 71, domain: 'eng', title: '普立茲克獎級地標建築師', rarity: 'SSR', minScore: 56, prefSub: ['math', 'sci', 'chi'], prefTrait: ['creativity', 'focus', 'mindset'], desc: '將結構力學、永續綠能與詩意空間完美結合，你設計的美術館與摩天大樓成為世界各地爭相朝聖的城市地標。' },
+        { id: 72, domain: 'eng', title: '太空載具與衛星推進系統工程師', rarity: 'SSR', minScore: 58, prefSub: ['sci', 'math', 'eng'], prefTrait: ['focus', 'creativity'], desc: '從小仰望星空的你進入國家太空中心，親手參與台灣自主研發低軌衛星與火箭發射任務，讓夢想衝出大氣層！' },
+        { id: 73, domain: 'eng', title: '離岸風電與永續能源總工程師', rarity: 'SR', minScore: 48, prefSub: ['sci', 'math'], prefTrait: ['stamina', 'mindset'], desc: '面對台灣海峽的強風巨浪，你率領團隊建置巨型海上風力發電機組，為家園提供源源不絕的潔淨能源。' },
+        { id: 74, domain: 'eng', title: '跨海大橋與高速鐵路結構技師', rarity: 'SR', minScore: 49, prefSub: ['math', 'sci'], prefTrait: ['focus', 'mindset'], desc: '在地震帶上挑戰工程極限，你精算每一根鋼筋與橋墩的抗震係數，用堅實的基礎建設串聯起整座島嶼的繁榮。' },
+        { id: 75, domain: 'eng', title: '智慧城市與永續都市計畫師', rarity: 'R', minScore: 44, prefSub: ['soc', 'math'], prefTrait: ['creativity', 'social'], desc: '融合大數據交通模擬與生態公園規劃，你將老舊工業區改造為宜居宜業的零碳排智慧示範城區。' },
+        { id: 76, domain: 'eng', title: '精密光學與雷射儀器研發工程師', rarity: 'R', minScore: 46, prefSub: ['sci', 'math'], prefTrait: ['focus'], desc: '在微米與奈米的光學世界裡精雕細琢，你開發的高精度雷射檢測設備成為全球光電大廠的標準配備。' },
+        { id: 77, domain: 'eng', title: '電動車動力電池與熱管理專家', rarity: 'R', minScore: 44, prefSub: ['sci', 'math'], prefTrait: ['focus'], desc: '攻克鋰電池快充與散熱技術瓶頸，你的研發成果讓電動車續航力大幅躍進，加速全球交通工具電動化。' },
+        { id: 78, domain: 'eng', title: '大型公共工程專案經理', rarity: 'N', minScore: 39, prefSub: ['math', 'soc'], prefTrait: ['social', 'stamina'], desc: '協調數十家包商與數百名工程人員，你以強大的溝通與排程控管能力，讓每一項重大建設如期如質完工。' },
+        { id: 79, domain: 'eng', title: '綠建築與生態景觀設計師', rarity: 'N', minScore: 37, prefSub: ['sci', 'chi'], prefTrait: ['creativity'], desc: '把森林搬進都市叢林，你設計的垂直綠化建築與生態滯洪公園，為水泥城市找回了久違的蟲鳴鳥叫。' },
+        { id: 80, domain: 'eng', title: '高空風機與極限設施檢測技師', rarity: 'N', minScore: 26, prefSub: ['sci'], prefTrait: ['stamina', 'mindset'], desc: '膽大心細、體能過人的你背負專業垂降裝備，在高空中完成常人無法企及的精密結構安全檢測，薪資極為優渥。' },
+
+        // --- 9. 餐飲觀光 (081 - 090) ---
+        { id: 81, domain: 'hosp', title: '米其林三星創意料理主廚', rarity: 'SSR', minScore: 44, prefSub: ['chi', 'sci', 'eng'], prefTrait: ['creativity', 'stamina', 'mindset'], desc: '將台灣在地風土食材與分子料理科學結合，你的餐廳一位難求，為台灣摘下璀璨的米其林三星最高榮耀。' },
+        { id: 82, domain: 'hosp', title: '世界冠軍精品咖啡烘焙師', rarity: 'SR', minScore: 37, prefSub: ['sci', 'eng'], prefTrait: ['focus', 'creativity'], desc: '精準掌握梅納反應與烘焙曲線，你在世界盃咖啡烘焙大賽奪冠，讓全世界咖啡迷都認識了你的品牌。' },
+        { id: 83, domain: 'hosp', title: '跨國五星級奢華度假村總經理', rarity: 'SR', minScore: 46, prefSub: ['eng', 'soc'], prefTrait: ['social', 'mindset'], desc: '優雅細膩的款待之道與卓越管理能力，讓你執掌風景絕美的頂級度假酒店，為全球名流提供難忘的假期體驗。' },
+        { id: 84, domain: 'hosp', title: '國際精品酒莊首席侍酒師', rarity: 'R', minScore: 40, prefSub: ['eng', 'soc'], prefTrait: ['social', 'focus'], desc: '擁有敏銳的味蕾與淵博的地理歷史知識，你總能為每道佳餚挑選出最畫龍點睛的佳釀，優雅穿梭於宴會之間。' },
+        { id: 85, domain: 'hosp', title: '遠洋豪華郵輪首席航行副船長', rarity: 'R', minScore: 42, prefSub: ['eng', 'math', 'sci'], prefTrait: ['mindset', 'stamina'], desc: '駕馭萬噸級豪華郵輪航行於五大洋，你每天在駕駛艙迎接不同的海上日出，將世界地圖變成你的日常辦公室。' },
+        { id: 86, domain: 'hosp', title: '深度文化生態旅遊策劃師', rarity: 'N', minScore: 35, prefSub: ['soc', 'eng'], prefTrait: ['social', 'creativity'], desc: '拒絕走馬看花的觀光團，你設計的秘境部落與古道文化之旅大受好評，帶領旅人深度體驗土地的靈魂。' },
+        { id: 87, domain: 'hosp', title: '國際航空公司座艙長', rarity: 'N', minScore: 38, prefSub: ['eng', 'soc'], prefTrait: ['social', 'stamina'], desc: '在三萬英呎高空展現無微不至的服務與緊急應變能力，你飛遍全球各大城市，享受著多采多姿的航空人生。' },
+        { id: 88, domain: 'hosp', title: '法式精品甜點主廚與連鎖創辦人', rarity: 'R', minScore: 34, prefSub: ['sci'], prefTrait: ['creativity', 'focus'], desc: '把烘焙當成精密化學實驗，你研發的季節限定千層蛋糕與可麗露成為社群打卡聖地，分店一家接一家開幕。' },
+        { id: 89, domain: 'hosp', title: '人氣深夜食堂與居酒屋老闆', rarity: 'N', minScore: 20, prefSub: ['chi', 'soc'], prefTrait: ['social', 'stamina'], desc: '沒有考上頂大又如何？你憑藉好手藝與溫暖人情味，在巷弄裡開了一間深夜食堂，用美食療癒了無數加班族。' },
+        { id: 90, domain: 'hosp', title: '專業高山嚮導與戶外探索領隊', rarity: 'N', minScore: 24, prefSub: ['sci'], prefTrait: ['stamina', 'mindset'], desc: '鋼鐵般的體能與豐富的山岳氣象知識，讓你成為攀登台灣百岳與海外雪山最可靠的領隊，把大自然當成永遠的家。' },
+
+        // --- 10. 新興自由業 (091 - 100) ---
+        { id: 91, domain: 'free', title: '世界電競大賽總決賽冠軍選手', rarity: 'SSR', minScore: 30, prefSub: ['math', 'eng'], prefTrait: ['focus', 'mindset', 'stamina'], desc: '驚人的手速、極限反應與大賽抗壓心態，讓你在萬人體育館高舉世界冠軍獎盃，寫下屬於電競時代的熱血傳奇！' },
+        { id: 92, domain: 'free', title: '環遊世界數位遊牧全端開發者', rarity: 'SR', minScore: 42, prefSub: ['eng', 'math'], prefTrait: ['creativity', 'mindset'], desc: '一台筆電走天下！你一邊在峇里島衝浪、在清邁喝咖啡，一邊遠端接案與開發 SaaS 軟體，實現真正的時間與地點自由。' },
+        { id: 93, domain: 'free', title: '現象級獨立遊戲一人開發者', rarity: 'SSR', minScore: 40, prefSub: ['math', 'chi'], prefTrait: ['creativity', 'focus', 'mindset'], desc: '包辦程式、美術、音樂與劇本，你獨自打磨兩年的獨立遊戲在 Steam 平台爆紅銷破百萬套，實現財富自由！' },
+        { id: 94, domain: 'free', title: '頂尖策略桌遊與實境解謎設計師', rarity: 'R', minScore: 38, prefSub: ['math', 'chi'], prefTrait: ['creativity', 'social'], desc: '巧妙融合數學機制與懸疑故事，你設計的密室逃脫與原創桌遊風靡全台，讓無數玩家在燒腦中獲得巨大樂趣。' },
+        { id: 95, domain: 'free', title: '全球頂尖開源軟體維護者', rarity: 'SR', minScore: 46, prefSub: ['eng', 'math'], prefTrait: ['focus', 'creativity'], desc: '你維護的開源套件被全球數百萬個網站採用，無數科技公司主動提供高額贊助，成為開發者社群敬仰的大神。' },
+        { id: 96, domain: 'free', title: '職業馬拉松與鐵人三項國手', rarity: 'R', minScore: 28, prefSub: [], prefTrait: ['stamina', 'mindset'], desc: '學測百日鍛鍊出的驚人體能徹底覺醒！你突破人類體能極限，站上國際馬拉松與鐵人三項頒獎台為國爭光。' },
+        { id: 97, domain: 'free', title: '人氣 Podcast 主持人與聲音導演', rarity: 'N', minScore: 33, prefSub: ['chi', 'soc'], prefTrait: ['social', 'creativity'], desc: '迷人的嗓音與犀利幽默的訪談風格，讓你的節目長年霸榜收聽冠軍，成為無數通勤族每天必聽的聲音陪伴。' },
+        { id: 98, domain: 'free', title: '知名漫畫與同人誌大手創作者', rarity: 'N', minScore: 26, prefSub: ['chi'], prefTrait: ['creativity', 'stamina'], desc: '憑藉對創作的滿腔熱血，你從同人展攤位一路畫成商業連載人氣作家，擁有無數死忠粉絲支持。' },
+        { id: 99, domain: 'free', title: '全方位斜槓生活家與接案達人', rarity: 'N', minScore: 22, prefSub: ['soc'], prefTrait: ['social', 'creativity'], desc: '攝影、寫作、活動主持樣樣精通，你不被單一頭銜定義，用多元技能編織出自由自在、充滿驚喜的人生風景。' },
+        { id: 100, domain: 'free', title: '無憂無慮的社區公園散步哲學家', rarity: 'N', minScore: 0, prefSub: [], prefTrait: ['mindset'], desc: '經歷了百日學測的洗禮後，你看透了世俗的內卷與焦慮，決定先給自己放個大長假，在公園長椅上思考宇宙的終極奧義。' }
+    ];
+
+/**
+ * ============================================================================
+ * 2. 學科指標、特質指標、10日階段重心與每日隨機事件資料庫
+ * ============================================================================
+ */
+const ACADEMIC_META = [
+    { key: 'chi', name: '國文', icon: '📖', color: 'bg-rose-500', text: 'text-rose-600' },
+    { key: 'eng', name: '英文', icon: '🔤', color: 'bg-sky-500', text: 'text-sky-600' },
+    { key: 'math', name: '數學', icon: '📐', color: 'bg-indigo-500', text: 'text-indigo-600' },
+    { key: 'sci', name: '自然', icon: '🔬', color: 'bg-emerald-500', text: 'text-emerald-600' },
+    { key: 'soc', name: '社會', icon: '🌍', color: 'bg-amber-500', text: 'text-amber-600' }
+];
+
+const TRAIT_META = [
+    { key: 'stamina', name: '體力耐力', icon: '⚡', color: 'bg-lime-500' },
+    { key: 'mindset', name: '心態抗壓', icon: '🛡️', color: 'bg-teal-500' },
+    { key: 'focus', name: '專注深度', icon: '🎯', color: 'bg-violet-500' },
+    { key: 'creativity', name: '創造思維', icon: '💡', color: 'bg-fuchsia-500' },
+    { key: 'social', name: '社交溝通', icon: '🤝', color: 'bg-orange-500' }
+];
+
+// 每 10 天可調整一次的長期學習重心（每日結算提供克制、寫實的微幅成長）
+const PHASE_STRATEGIES = [
+    {
+        id: 'stem_focus',
+        icon: '🚀',
+        name: '理工數自強化週期',
+        tag: '二三類組推薦',
+        desc: '每日穩定推進數學與自然，並微幅鍛鍊邏輯專注，但消耗較多體力。',
+        apply: () => ({ math: 0.75, sci: 0.75, focus: 0.25, stamina: -0.9 })
+    },
+    {
+        id: 'humanities_focus',
+        icon: '✒️',
+        name: '文史語文精讀週期',
+        tag: '一類商管推薦',
+        desc: '每日深耕國文、英文與社會科素養，同步培養文字敏銳度與創造思維。',
+        apply: () => ({ chi: 0.55, eng: 0.55, soc: 0.55, creativity: 0.25, stamina: -0.75 })
+    },
+    {
+        id: 'all_round',
+        icon: '🔥',
+        name: '全科均衡題海特訓',
+        tag: '穩健平均發展',
+        desc: '五科平均分配讀書時段，不偏廢任何一科，適合打穩總級分基本盤。',
+        apply: () => ({ chi: 0.35, eng: 0.35, math: 0.35, sci: 0.35, soc: 0.35, stamina: -0.85 })
+    },
+    {
+        id: 'deep_focus',
+        icon: '🧘',
+        name: '錯題本與心流精修',
+        tag: '拉高效率上限',
+        desc: '放慢刷題速度，專注訂正觀念盲點，大幅提升專注深度與考場抗壓。',
+        apply: () => ({ math: 0.25, eng: 0.25, focus: 0.65, mindset: 0.45, stamina: -0.45 })
+    },
+    {
+        id: 'social_creative',
+        icon: '🎨',
+        name: '讀書會與跨界探索',
+        tag: '多元特質養成',
+        desc: '與同學組隊討論、保持課外閱讀與靈感紀錄，維持良好人際與創意火花。',
+        apply: () => ({ chi: 0.25, soc: 0.25, social: 0.65, creativity: 0.55, stamina: -0.3 })
+    },
+    {
+        id: 'health_recovery',
+        icon: '🌿',
+        name: '規律作息與體能重整',
+        tag: '回復體力心態',
+        desc: '每天傍晚慢跑並提早就寢，讓疲憊的身心徹底回血，維持輕鬆語感。',
+        apply: () => ({ eng: 0.2, stamina: 1.4, mindset: 0.65, focus: 0.2 })
+    }
+];
+
+// 50 則豐富且貼近台灣高中學測日常的隨機事件（低幅度數值回饋）
+const RANDOM_EVENTS = [
+    {
+        category: '🏫 課堂日常',
+        title: '早自習突擊英文單字聽寫',
+        desc: '7點35分鐘聲剛響，英文老師拿著一疊考卷走進教室：「今天加考五級單字與片語填充！」',
+        choices: [
+            {
+                text: '憑藉平日累積的語感與字根拆解全力作答',
+                check: { stat: 'eng', label: '英文檢定', threshold: 34 },
+                onCritical: { msg: '你連冷門同義字都完美拼出，拿到全班最高分並獲得老師表揚！', delta: { eng: 1.8, mindset: 1.2 } },
+                onSuccess: { msg: '順利通過及格線，還順便記住了幾個易混淆片語。', delta: { eng: 1.2, focus: 0.5 } },
+                onFail: { msg: '有幾個長單字拼錯字母，紅字訂正寫得手有點酸。', delta: { eng: 0.4, mindset: -0.8 } }
+            },
+            {
+                text: '考後立刻把錯題抄進隨身單字小卡並請教英文小老師',
+                msg: '你把錯題整理得井井有條，還跟英文小老師交流了背單字技巧。',
+                delta: { eng: 0.9, social: 0.6, focus: 0.4 }
+            }
+        ]
+    },
+    {
+        category: '📐 數理挑戰',
+        title: '黑板上的微積分與排列組合壓軸題',
+        desc: '數學老師在黑板角落寫下一道歷屆大考魔王題：「下課前解出來的人，這週小考免寫計算過程！」',
+        choices: [
+            {
+                text: '拿出計算紙嘗試構造輔助線與遞迴關係式',
+                check: { stat: 'math', label: '數學檢定', threshold: 35 },
+                onCritical: { msg: '你靈光一閃用向量幾何秒殺題目，全班報以熱烈掌聲！', delta: { math: 2.0, focus: 1.0, mindset: 1.0 } },
+                onSuccess: { msg: '在打鐘前一分鐘順利算出正確答案，成就感十足！', delta: { math: 1.3, focus: 0.6 } },
+                onFail: { msg: '算式寫滿兩面計算紙卻在最後一步正負號算錯，可惜差一點。', delta: { math: 0.5, stamina: -0.8 } }
+            },
+            {
+                text: '跟隔壁數學高手一起討論解題切入點',
+                msg: '兩人互相激盪出兩種不同的解法，對題型的理解更立體了。',
+                delta: { math: 0.9, social: 0.8 }
+            }
+        ]
+    },
+    {
+        category: '📖 國寫練習',
+        title: '知性題與情意題的作文限時演練',
+        desc: '國文老師發下《如果我有一座新冰箱》等級的開放式命題，要求在 45 分鐘內完成 600 字短文。',
+        choices: [
+            {
+                text: '嘗試跳脫八股套路，用獨特意象與哲思切入主題',
+                check: { stat: 'creativity', label: '創造思維檢定', threshold: 33 },
+                onCritical: { msg: '文章結構精巧且情感真摯，被國文老師印成全班範文傳閱！', delta: { chi: 1.8, creativity: 1.4, mindset: 0.8 } },
+                onSuccess: { msg: '行雲流水地完成一篇佳作，獲得老師「立意新穎」的評語。', delta: { chi: 1.2, creativity: 0.8 } },
+                onFail: { msg: '構思太久導致結尾有點倉促，但老師肯定你的創意方向。', delta: { chi: 0.5, creativity: 0.4, focus: -0.5 } }
+            },
+            {
+                text: '採用穩健的起承轉合架構，確保論點清晰、字跡工整',
+                msg: '中規中矩地拿下穩定分數，掌握了大考閱卷的得分節奏。',
+                delta: { chi: 1.0, focus: 0.6 }
+            }
+        ]
+    },
+    {
+        category: '🔬 實驗探究',
+        title: '自然科探究與實作圖表判讀課',
+        desc: '自然老師投影出一組充滿干擾變因的實驗數據折線圖，要大家推論背後的物理化學機制。',
+        choices: [
+            {
+                text: '運用跨科知識分析斜率變化與誤差來源',
+                check: { stat: 'sci', label: '自然檢定', threshold: 34 },
+                onCritical: { msg: '你精準指出實驗設計的系統誤差，連老師都讚嘆你的科學素養！', delta: { sci: 1.9, focus: 1.0 } },
+                onSuccess: { msg: '成功歸納出變因關係，順利完成探究學習單。', delta: { sci: 1.3, focus: 0.5 } },
+                onFail: { msg: '把對數座標看成線性座標，推論方向完全相反，趕緊重新修正。', delta: { sci: 0.4, mindset: -0.6 } }
+            },
+            {
+                text: '與實驗組員分工整理數據表格並繪製示意圖',
+                msg: '透過團隊分工快速釐清圖表重點，學習效率大大提升。',
+                delta: { sci: 0.9, social: 0.7 }
+            }
+        ]
+    },
+    {
+        category: '🌍 時事素養',
+        title: '社會科跨領域時事辯論小擂台',
+        desc: '公民與地理老師合開一堂議題課，針對「半導體設廠與水資源分配」展開模擬公聽會。',
+        choices: [
+            {
+                text: '結合經濟外部性、區域地理與法規條文上台申論',
+                check: { stat: 'soc', label: '社會檢定', threshold: 33 },
+                onCritical: { msg: '你的論點兼顧產業發展與環境永續，贏得全場最高票支持！', delta: { soc: 1.8, social: 1.2, mindset: 0.8 } },
+                onSuccess: { msg: '條理分明地陳述正反觀點，展現紮實的人文社會底蘊。', delta: { soc: 1.2, social: 0.7 } },
+                onFail: { msg: '上台時稍微忘詞，但台下同學的提問讓你發現新的思考盲點。', delta: { soc: 0.5, social: 0.3 } }
+            },
+            {
+                text: '擔任紀錄員，把各方論點整理成心智圖筆記',
+                msg: '一張心智圖串起歷史脈絡、地理區位與公民制度，超適合考前複習！',
+                delta: { soc: 1.0, focus: 0.7 }
+            }
+        ]
+    },
+    {
+        category: '🍱 午餐時光',
+        title: '福利社限量炸雞腿便當爭奪戰',
+        desc: '第四節下課鐘聲一響，走廊立刻傳來陣陣奔跑聲。今天福利社有傳說中的現炸大雞腿便當！',
+        choices: [
+            {
+                text: '展現百米衝刺體能搶下最後兩個便當，還分一個給同桌',
+                check: { stat: 'stamina', label: '體力耐力檢定', threshold: 34 },
+                onCritical: { msg: '完美卡位搶到熱騰騰雞腿便當，午休吃飽喝足精神百倍！', delta: { stamina: 1.6, social: 1.0, mindset: 0.8 } },
+                onSuccess: { msg: '順利買到雞腿便當，愉快地和同學邊吃邊聊趣事。', delta: { stamina: 1.2, social: 0.6 } },
+                onFail: { msg: '晚了一步只剩素食便當，跑得氣喘吁吁有點無奈。', delta: { stamina: -0.4, mindset: -0.4 } }
+            },
+            {
+                text: '悠閒享用家裡準備的愛心便當，省下時間小睡 20 分鐘',
+                msg: '安靜地吃完午餐並趴著小憩片刻，下午第一節課頭腦格外清醒。',
+                delta: { stamina: 1.0, focus: 0.8 }
+            }
+        ]
+    },
+    {
+        category: '🌙 深夜自習',
+        title: '晚自習停電的燭光時刻',
+        desc: '晚上八點半，學校變電箱突然跳電，整棟高三自習教室陷入一片漆黑，窗外灑進銀白色的月光。',
+        choices: [
+            {
+                text: '趁著難得的靜謐，在腦中閉眼默背今日讀過的歷史年表與公式',
+                check: { stat: 'focus', label: '專注深度檢定', threshold: 34 },
+                onCritical: { msg: '在黑暗中啟動記憶宮殿，把零散知識點全部串連起來！', delta: { focus: 1.6, chi: 0.8, math: 0.8 } },
+                onSuccess: { msg: '平心靜氣地整理今日所學，復電後立刻進入高效狀態。', delta: { focus: 1.2, mindset: 0.6 } },
+                onFail: { msg: '坐在黑暗裡差點直接睡著，醒來時發現口水差點滴到參考書。', delta: { stamina: 0.8, focus: -0.6 } }
+            },
+            {
+                text: '和前後左右同學打開手機微光小聲聊天紓壓',
+                msg: '大家互相分享考前趣事與夢想大學，緊張的心情舒緩了不少。',
+                delta: { mindset: 1.3, social: 1.0 }
+            }
+        ]
+    },
+    {
+        category: '🌧️ 天氣變化',
+        title: '午後雷陣雨與忘記帶傘的走廊',
+        desc: '放學時分天空突然傾盆大雨，許多沒帶傘的同學都擠在穿堂望雨興嘆。',
+        choices: [
+            {
+                text: '撐起自己的大傘，主動護送沒帶傘的同學一起走到捷運站',
+                msg: '一路上聊了許多升學志願與社團回憶，淋濕了一點肩膀卻覺得心裡暖暖的。',
+                delta: { social: 1.4, mindset: 0.9, stamina: -0.4 }
+            },
+            {
+                text: '乾脆留在教室多寫完一回數學歷屆試題再等雨停',
+                msg: '雨聲成了最棒的白噪音，你專心致志地攻克了整份模擬卷。',
+                delta: { math: 1.1, focus: 0.9 }
+            }
+        ]
+    },
+    {
+        category: '🤝 同儕互助',
+        title: '後座同學卡在物理力學題求救',
+        desc: '晚自習下課時，後座同學拿著一道斜面摩擦力與彈簧振動綜合題，一臉苦惱地向你請教。',
+        choices: [
+            {
+                text: '畫出完整力圖，一步步推導給他聽（費曼學習法！）',
+                check: { stat: 'sci', label: '自然檢定', threshold: 33 },
+                onCritical: { msg: '你在講解過程中意外發現自己原本忽略的隱含條件，實力大增！', delta: { sci: 1.6, social: 1.2, focus: 0.6 } },
+                onSuccess: { msg: '深入淺出地講解成功，同學茅塞頓開並請你喝了一瓶無糖綠茶。', delta: { sci: 1.1, social: 1.0 } },
+                onFail: { msg: '講到一半自己也卡住，兩人只好一起翻解答本研究半天。', delta: { sci: 0.5, social: 0.6, focus: -0.4 } }
+            },
+            {
+                text: '把自己的筆記借他拍照參考，自己繼續趕進度',
+                msg: '既幫到了同學，也沒有打亂自己今晚的複習節奏。',
+                delta: { focus: 0.8, social: 0.5 }
+            }
+        ]
+    },
+    {
+        category: '💡 靈感與興趣',
+        title: '社團學弟妹回來送歐趴糖與小卡片',
+        desc: '曾經投入心血的社團學弟妹趁著午休來到高三教室外，送上親手繪製的加油卡片與點心。',
+        choices: [
+            {
+                text: '熱情地跟學弟妹分享時間管理心得並合影留念',
+                msg: '看著學弟妹崇拜的眼神，你重新找回了自信與前進的動力！',
+                delta: { mindset: 1.5, social: 1.2, stamina: 0.5 }
+            },
+            {
+                text: '把卡片夾在課本第一頁，在背面寫下給未來的期許',
+                msg: '每次翻開課本都能看見這份祝福，內心感到無比踏實。',
+                delta: { mindset: 1.2, creativity: 0.8 }
+            }
+        ]
+    },
+    {
+        category: '🏃 體育課',
+        title: '高三難得沒被借走的體育課三對三',
+        desc: '這週的體育課難得沒有被拿來考試！體育老師宣布自由活動，操場上陽光正好。',
+        choices: [
+            {
+                text: '上場打一場暢快淋漓的三對三籃球或羽球賽',
+                check: { stat: 'stamina', label: '體力耐力檢定', threshold: 33 },
+                onCritical: { msg: '流了一身大汗後腦內啡狂飆，積累已久的焦慮一掃而空！', delta: { stamina: 1.8, mindset: 1.4, social: 0.8 } },
+                onSuccess: { msg: '運動完沖把冷水臉，感覺全身筋骨都舒展開來了。', delta: { stamina: 1.3, mindset: 0.9 } },
+                onFail: { msg: '太久沒運動小腿稍微抽筋，趕緊到場邊拉筋伸展。', delta: { stamina: -0.5, mindset: 0.4 } }
+            },
+            {
+                text: '沿著操場樹蔭慢走兩圈，順便用耳機聽英文新聞廣播',
+                msg: '在微風中既活動了雙腿，又無痛練了一波英文聽力與閱讀語感。',
+                delta: { eng: 0.9, stamina: 0.9, mindset: 0.6 }
+            }
+        ]
+    },
+    {
+        category: '📱 數位誘惑',
+        title: '演算法推播的「10分鐘知識短片」黑洞',
+        desc: '睡前滑手機查一個英文單字用法時，首頁突然跳出看起來超有趣的科普與歷史解析影片。',
+        choices: [
+            {
+                text: '設定 15 分鐘鬧鐘，看一部跨領域科普片後立刻關機睡覺',
+                check: { stat: 'focus', label: '專注深度檢定', threshold: 34 },
+                onCritical: { msg: '影片內容剛好命中大考素養題材，且你準時關機一夜好眠！', delta: { sci: 0.8, soc: 0.8, focus: 1.0, stamina: 0.6 } },
+                onSuccess: { msg: '成功克制住繼續往下滑的衝動，準時熄燈就寢。', delta: { focus: 0.9, stamina: 0.7 } },
+                onFail: { msg: '回過神來已經凌晨一點半，隔天早上哈欠連連。', delta: { stamina: -1.4, focus: -0.8, creativity: 0.5 } }
+            },
+            {
+                text: '直接開啟勿擾模式並把手機放到書桌抽屜裡',
+                msg: '果斷切斷干擾源，享受了一個高品質的深度睡眠。',
+                delta: { stamina: 1.3, mindset: 0.7 }
+            }
+        ]
+    },
+    {
+        category: '🏠 家庭生活',
+        title: '深夜書桌旁的一碗熱湯與水果',
+        desc: '晚上十一點，家人輕手輕腳地推開房門，在書桌一角放下一盤切好的蘋果與溫熱的雞湯。',
+        choices: [
+            {
+                text: '停下筆來喝完熱湯，跟家人聊五分鐘學校近況',
+                msg: '家人的無聲支持成了最強後盾，你感到心頭一暖，壓力減輕許多。',
+                delta: { mindset: 1.6, stamina: 1.0, social: 0.5 }
+            },
+            {
+                text: '道謝後一口氣喝完，把這份感動化為攻克眼前習題的動力',
+                msg: '補充了熱量與心靈能量，你又多寫完了兩篇閱讀測驗。',
+                delta: { chi: 0.7, eng: 0.7, stamina: 0.7 }
+            }
+        ]
+    },
+    {
+        category: '📚 書店巡禮',
+        title: '週末傍晚的參考書與獨立書店散步',
+        desc: '去文具店補買黑筆筆芯時，順道逛進了街角的獨立書店，書架上擺滿了各式人文與科學新書。',
+        choices: [
+            {
+                text: '翻閱幾本跨領域科普與社會觀察雜誌，記下亮眼觀點',
+                msg: '這些課本外的鮮活案例，未來寫國文作文或面試時一定派得上用場！',
+                delta: { chi: 0.7, soc: 0.7, creativity: 1.1 }
+            },
+            {
+                text: '挑了一本口碑極佳的歷屆試題詳解本回家精讀',
+                msg: '買到順手的工具書與好寫的筆，讀書儀式感瞬間拉滿。',
+                delta: { focus: 1.0, mindset: 0.8 }
+            }
+        ]
+    },
+    {
+        category: '🎯 考前心態',
+        title: '模考排名公布後的自我對話',
+        desc: '走廊布告欄貼出了最新的校排與五標對照表，身邊有人歡呼雀躍，也有人默默低頭擦眼淚。',
+        choices: [
+            {
+                text: '冷靜拆解各科失分率，把注意力拉回「下一次能多對幾題」',
+                check: { stat: 'mindset', label: '心態抗壓檢定', threshold: 34 },
+                onCritical: { msg: '你展現出超越年齡的成熟大將之風，迅速擬定精準補強清單！', delta: { mindset: 1.8, focus: 1.2 } },
+                onSuccess: { msg: '不為一時排名動搖，穩穩按著自己的步調前進。', delta: { mindset: 1.3, focus: 0.6 } },
+                onFail: { msg: '看著退步的名次難免有些失落，花了一整個下午才慢慢平復。', delta: { mindset: -0.9, focus: -0.5 } }
+            },
+            {
+                text: '找要好的朋友去操場吹風散步，互相打氣吐槽',
+                msg: '說出來之後心情舒暢多了，兩個人約定好下次一起進步！',
+                delta: { mindset: 1.2, social: 1.1 }
+            }
+        ]
+    },
+    {
+        category: '🎨 藝術與設計',
+        title: '高三畢業紀念冊班級頁面徵稿',
+        desc: '畢聯會代表在班會上徵求會排版、插畫或寫文案的同學，負責設計我們班專屬的畢冊跨頁。',
+        choices: [
+            {
+                text: '利用午休草擬一份結合教室黑板塗鴉風格的創意版面',
+                check: { stat: 'creativity', label: '創造思維檢定', threshold: 32 },
+                onCritical: { msg: '設計稿一公開就獲得全班一致通過，成為整本畢冊最吸睛的一頁！', delta: { creativity: 1.8, social: 1.0, mindset: 0.7 } },
+                onSuccess: { msg: '充滿青春氣息的排版提案大受好評，你也獲得了滿滿成就感。', delta: { creativity: 1.3, social: 0.7 } },
+                onFail: { msg: '配色稍微花俏了一點，和大家討論後調整成更耐看的簡約風格。', delta: { creativity: 0.7, social: 0.5 } }
+            },
+            {
+                text: '幫忙撰寫幾句幽默溫暖的班級回憶短句',
+                msg: '精煉又有溫度的文字引得全班會心一笑。',
+                delta: { chi: 0.9, creativity: 0.7 }
+            }
+        ]
+    },
+    {
+        category: '🎧 學習方法',
+        title: '嘗試「番茄鐘工作法」衝刺晚自習',
+        desc: '最近感覺讀書容易分心，你決定拿出靜音計時器，嚴格執行「專注 25 分鐘、休息 5 分鐘」節奏。',
+        choices: [
+            {
+                text: '連續完成四個番茄鐘，休息時絕不碰手機只做伸展',
+                check: { stat: 'focus', label: '專注深度檢定', threshold: 35 },
+                onCritical: { msg: '順利進入心流狀態！兩小時內完成的題量比平常多出一倍！', delta: { focus: 1.8, math: 0.7, eng: 0.7 } },
+                onSuccess: { msg: '節奏掌握得很好，大腦不會因為連續久坐而過載。', delta: { focus: 1.3, stamina: 0.5 } },
+                onFail: { msg: '計時器響起時剛好算到關鍵步驟，節奏被打斷有點煩躁。', delta: { focus: 0.4, mindset: -0.5 } }
+            },
+            {
+                text: '調整為適合自己的 45 分鐘長時段專注模式',
+                msg: '找到更貼近大考單科考試時長的生理節奏，非常實用。',
+                delta: { focus: 1.1, mindset: 0.6 }
+            }
+        ]
+    },
+    {
+        category: '☕ 校園角落',
+        title: '圖書館頂樓閱讀區的黃金座位',
+        desc: '週末一早來到學校圖書館，發現平時最搶手的靠窗採光座位竟然還空著！',
+        choices: [
+            {
+                text: '在此展開全天候精讀馬拉松，主攻平時最弱的科目',
+                msg: '明亮的自然光與安靜氛圍讓你效率奇佳，一口氣啃下了好幾個艱深章節。',
+                delta: { math: 0.8, sci: 0.8, focus: 1.1, stamina: -0.7 }
+            },
+            {
+                text: '朗讀英文雜誌與古文選篇，培養語感與閱讀速度',
+                msg: '在舒適的環境中細細品味文字韻律，收穫滿滿。',
+                delta: { chi: 0.9, eng: 0.9, mindset: 0.6 }
+            }
+        ]
+    },
+    {
+        category: '🍜 晚餐插曲',
+        title: '學校後門麵店老闆娘的加菜驚喜',
+        desc: '晚自習前跟同學去後門老麵店吃晚餐，老闆娘認出你們是高三考生，多切了一盤滷味招待。',
+        choices: [
+            {
+                text: '開心地向老闆娘道謝並誇讚手藝，約定考完一定再來光顧',
+                msg: '人間處處有溫情！一頓豐盛的晚餐讓疲憊的身心瞬間充滿電力。',
+                delta: { stamina: 1.4, social: 1.0, mindset: 1.0 }
+            },
+            {
+                text: '快速吃完回到教室把握時間背誦社會科重點',
+                msg: '吃飽喝足後精神集中，背誦效率比平時高出許多。',
+                delta: { soc: 1.0, stamina: 0.8 }
+            }
+        ]
+    },
+    {
+        category: '🎓 升學探索',
+        title: '大學博覽會與學長姐返校座談',
+        desc: '輔導室邀請了各大學熱門科系的學長姐返校分享科系真實日常與備審經驗。',
+        choices: [
+            {
+                text: '積極舉手發問，深入了解理想科系的課程地圖與未來出路',
+                msg: '聽完第一手經驗分享後，你對未來的藍圖變得前所未有地清晰！',
+                delta: { mindset: 1.5, social: 1.0, focus: 0.6 }
+            },
+            {
+                text: '索取各校系簡介手冊並記錄交叉查榜與採計加權規則',
+                msg: '知己知彼百戰百勝，你更清楚該把火力集中在哪幾科上了。',
+                delta: { focus: 1.1, soc: 0.6 }
+            }
+        ]
+    },
+    {
+        category: '🩺 健康管理',
+        title: '季節交替時的喉嚨微癢警訊',
+        desc: '早晚溫差變大，班上已經有好幾個同學戴起口罩猛咳嗽，你早上起床也覺得喉嚨有點乾。',
+        choices: [
+            {
+                text: '立刻戴好口罩、多喝溫開水，今晚提早一小時上床睡覺',
+                msg: '及時的預防與充足睡眠成功把感冒壓了下來，隔天精神奕奕！',
+                delta: { stamina: 1.8, mindset: 0.7 }
+            },
+            {
+                text: '硬撐著把今晚預定的三回模擬題寫完再休息',
+                msg: '雖然完成了進度，但隔天起床頭昏腦脹，反而得不償失。',
+                delta: { math: 0.6, sci: 0.6, stamina: -1.5, focus: -0.6 }
+            }
+        ]
+    },
+    {
+        category: '🧩 跨科統整',
+        title: '歷屆學測「混合題型」手寫卷演練',
+        desc: '大考中心的新式混合題型結合長文閱讀、圖表判讀與簡答說明，非常考驗統整表達力。',
+        choices: [
+            {
+                text: '刻意練習用精準關鍵字在格線內寫出滿分簡答',
+                check: { stat: 'chi', label: '國文檢定', threshold: 34 },
+                onCritical: { msg: '你的回答言簡意賅、直擊評分標準核心，連閱卷老師都想給滿分！', delta: { chi: 1.5, soc: 0.9, focus: 0.9 } },
+                onSuccess: { msg: '掌握了「先結論、後佐證」的答題技巧，手寫題不再失分。', delta: { chi: 1.1, focus: 0.7 } },
+                onFail: { msg: '寫了太多冗言贅字超過格線，學會了精簡文字的重要性。', delta: { chi: 0.5, focus: 0.4 } }
+            },
+            {
+                text: '練習英文長篇閱讀測驗的段落大意速記法',
+                msg: '抓出每段主題句後，長文閱讀速度明顯加快許多。',
+                delta: { eng: 1.2, focus: 0.7 }
+            }
+        ]
+    },
+    {
+        category: '🌅 清晨時光',
+        title: '比平常早起半小時的清晨陽台',
+        desc: '鬧鐘還沒響就自然醒了，推開窗戶看見橘紅色的朝霞與微涼的晨風。',
+        choices: [
+            {
+                text: '泡一杯熱茶，趁著清晨大腦最清澈時背誦英文高頻佳句',
+                msg: '晨讀的效果出奇地好，許多句型結構直接印進腦海裡。',
+                delta: { eng: 1.3, mindset: 0.8, focus: 0.6 }
+            },
+            {
+                text: '做一套十分鐘晨間伸展操喚醒全身肌肉',
+                msg: '呼吸著新鮮空氣伸展筋骨，整天上課都沒有打瞌睡！',
+                delta: { stamina: 1.4, mindset: 0.8 }
+            }
+        ]
+    },
+    {
+        category: '🎶 音樂療癒',
+        title: '耳機裡的純音樂與讀書歌單',
+        desc: '寫題目寫到有些煩躁時，你戴上耳機尋找適合專注的背景音樂。',
+        choices: [
+            {
+                text: '播放節奏穩定的鋼琴曲與環境音效，重新找回節奏',
+                msg: '旋律撫平了內心的浮躁，你平穩地完成了今晚所有預定計畫。',
+                delta: { focus: 1.1, mindset: 0.9, creativity: 0.5 }
+            },
+            {
+                text: '聽一首超熱血的動漫或搖滾神曲提振士氣後摘下耳機衝刺',
+                msg: '熱血旋律點燃了鬥志，你精神抖擻地投入最後一小時刷題！',
+                delta: { mindset: 1.3, stamina: 0.6 }
+            }
+        ]
+    },
+    {
+        category: '📝 考前最後衝刺',
+        title: '整理專屬自己的「考前 30 分鐘速查寶典」',
+        desc: '距離考試越來越近，厚重的參考書已經翻不完了，你決定濃縮出一本薄薄的精華筆記。',
+        choices: [
+            {
+                text: '把五科最常忘記的公式、年代、文法與實驗結論濃縮成十頁小冊',
+                msg: '親手濃縮知識的過程就是最深度的複習，安全感大幅提升！',
+                delta: { chi: 0.4, eng: 0.4, math: 0.4, sci: 0.4, soc: 0.4, focus: 1.0, mindset: 1.0 }
+            },
+            {
+                text: '用不同顏色螢光筆與心智圖繪製視覺化記憶樹狀圖',
+                msg: '圖像化的筆記一目了然，連視覺記憶都一起派上用場了。',
+                delta: { creativity: 1.2, focus: 1.0 }
+            }
+        ]
+    }
+];
+
+/**
+ * ============================================================================
+ * 3. 遊戲狀態管理（安全儲存降級機制 + 初始數值 24~35 區間）
+ * ============================================================================
+ */
+const INITIAL_STATS = {
+    chi: 26,
+    eng: 26,
+    math: 24,
+    sci: 24,
+    soc: 26,
+    stamina: 35,
+    mindset: 32,
+    focus: 28,
+    creativity: 26,
+    social: 26
+};
+
+let gameState = {
+    daysLeft: 100,
+    selectedStrategy: 'all_round',
+    tempModalStrategy: 'all_round',
+    stats: { ...INITIAL_STATS },
+    currentEvent: null,
+    usedEventIndices: [], // 記錄已出現過的事件索引，盡可能確保100天內高豐富度不重複
+    eventResolved: false,
+    isResolving: false, // 防止連點事件選項造成重複擲骰
+    isGameOver: false,
+    unlockedCareers: [],
+    dexFilter: 'ALL'
+};
+
+const STORAGE_KEY = 'gsat_100days_unlocked_careers_v2';
+let memoryFallbackUnlocked = [];
+
+// 安全的本地儲存工具（避免沙盒環境拋出 SecurityError 導致腳本中斷）
+function safeGetStorage(key) {
+    try {
+        return window.localStorage ? window.localStorage.getItem(key) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function safeSetStorage(key, value) {
+    try {
+        if (window.localStorage) {
+            window.localStorage.setItem(key, value);
+        }
+    } catch (e) {
+        // 沙盒不支援 localStorage 時靜默降級為記憶體暫存
+    }
+}
+
+function loadUnlockedCareers() {
+    try {
+        const saved = safeGetStorage(STORAGE_KEY);
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+                gameState.unlockedCareers = parsed;
+                memoryFallbackUnlocked = [...parsed];
+                return;
+            }
+        }
+    } catch (e) {
+        // 解析異常時使用記憶體備份
+    }
+    gameState.unlockedCareers = [...memoryFallbackUnlocked];
+}
+
+function saveUnlockedCareer(careerId) {
+    if (!gameState.unlockedCareers.includes(careerId)) {
+        gameState.unlockedCareers.push(careerId);
+        memoryFallbackUnlocked = [...gameState.unlockedCareers];
+        safeSetStorage(STORAGE_KEY, JSON.stringify(gameState.unlockedCareers));
+        return true;
+    }
+    return false;
+}
+
+// 不重複抽取隨機事件（抽完一輪 60 題後自動安全重置池子，絕不回傳 undefined）
+function drawNextUniqueEvent() {
+    if (!Array.isArray(RANDOM_EVENTS) || RANDOM_EVENTS.length === 0) {
+        return null;
+    }
+    if (gameState.usedEventIndices.length >= RANDOM_EVENTS.length) {
+        gameState.usedEventIndices = [];
+    }
+    const available = [];
+    for (let i = 0; i < RANDOM_EVENTS.length; i++) {
+        if (!gameState.usedEventIndices.includes(i)) {
+            available.push(i);
+        }
+    }
+    if (available.length === 0) {
+        gameState.usedEventIndices = [];
+        return RANDOM_EVENTS[0];
+    }
+    const chosenIdx = available[Math.floor(Math.random() * available.length)];
+    gameState.usedEventIndices.push(chosenIdx);
+    return RANDOM_EVENTS[chosenIdx];
+}
+
+/**
+ * ============================================================================
+ * 4. 數值計算與級分換算邏輯（防 NaN 與浮點數精度修正）
+ * ============================================================================
+ */
+function roundOneDecimal(num) {
+    const val = Number(num);
+    if (Number.isNaN(val)) return 0;
+    return Math.round(val * 10) / 10;
+}
+
+function clampStat(num) {
+    const rounded = roundOneDecimal(num);
+    return Math.max(0, Math.min(100, rounded));
+}
+
+function scoreToGrade(score) {
+    const s = Number(score);
+    if (Number.isNaN(s) || s < 10) return 1;
+    if (s >= 90) return 15;
+    if (s >= 83) return 14;
+    if (s >= 76) return 13;
+    if (s >= 69) return 12;
+    if (s >= 62) return 11;
+    if (s >= 55) return 10;
+    if (s >= 49) return 9;
+    if (s >= 43) return 8;
+    if (s >= 37) return 7;
+    if (s >= 31) return 6;
+    if (s >= 25) return 5;
+    if (s >= 20) return 4;
+    if (s >= 15) return 3;
+    return 2;
+}
+
+function getEstimatedTotalGrade() {
+    const s = gameState.stats;
+    return scoreToGrade(s.chi) + scoreToGrade(s.eng) + scoreToGrade(s.math) + scoreToGrade(s.sci) + scoreToGrade(s.soc);
+}
+
+function getTierLabel(totalGrade) {
+    if (totalGrade >= 63) return '🏆 頂大醫牙神人級';
+    if (totalGrade >= 56) return '🌟 台清交成政穩上';
+    if (totalGrade >= 48) return '🔥 中字輩熱門科系';
+    if (totalGrade >= 40) return '📘 國立大學中堅實力';
+    if (totalGrade >= 30) return '🌱 老牌私校潛力股';
+    return '☕ 基礎起步潛力階段';
+}
+
+function applyStatDeltas(deltas) {
+    const applied = {};
+    if (!deltas || typeof deltas !== 'object') return applied;
+
+    for (const [key, val] of Object.entries(deltas)) {
+        if (Object.prototype.hasOwnProperty.call(gameState.stats, key)) {
+            const oldVal = roundOneDecimal(gameState.stats[key]);
+            const numericDelta = Number(val) || 0;
+            const newVal = clampStat(oldVal + numericDelta);
+            const diff = roundOneDecimal(newVal - oldVal);
+            gameState.stats[key] = newVal;
+            if (diff !== 0) {
+                applied[key] = diff;
+            }
+        }
+    }
+    return applied;
+}
+
+function getStatDisplayName(key) {
+    const foundA = ACADEMIC_META.find(i => i.key === key);
+    if (foundA) return foundA.name;
+    const foundT = TRAIT_META.find(i => i.key === key);
+    if (foundT) return foundT.name;
+    return key;
+}
+
+/**
+ * ============================================================================
+ * 5. UI 渲染函式
+ * ============================================================================
+ */
+function renderAll() {
+    renderHeader();
+    renderCurrentPhaseCard();
+    renderStatsPanel();
+    renderDexBadge();
+}
+
+function renderHeader() {
+    const d = gameState.daysLeft;
+    document.getElementById('days-left-display').textContent = d;
+
+    const phaseBadge = document.getElementById('phase-badge');
+    const milestoneHint = document.getElementById('milestone-hint');
+
+    if (d > 75) {
+        phaseBadge.textContent = '🌱 基礎打底期';
+        milestoneHint.innerHTML = `距離第一次全國模擬考還有 <span class="text-rose-600 font-bold">${d - 75}</span> 天`;
+    } else if (d > 50) {
+        phaseBadge.textContent = '📘 觀念強化期';
+        milestoneHint.innerHTML = `距離第二次全國模擬考還有 <span class="text-rose-600 font-bold">${d - 50}</span> 天`;
+    } else if (d > 25) {
+        phaseBadge.textContent = '🔥 題海衝刺期';
+        milestoneHint.innerHTML = `距離第三次全國模擬考還有 <span class="text-rose-600 font-bold">${d - 25}</span> 天`;
+    } else if (d > 0) {
+        phaseBadge.textContent = '⚡ 考前終極倒數';
+        milestoneHint.innerHTML = `距離學測正式登場僅剩 <span class="text-rose-600 font-bold">${d}</span> 天！`;
+    } else {
+        phaseBadge.textContent = '🎓 學測決戰日';
+        milestoneHint.innerHTML = `<span class="text-emerald-600 font-bold">百日征途圓滿達成！</span>`;
+    }
+}
+
+function renderCurrentPhaseCard() {
+    const strat = PHASE_STRATEGIES.find(s => s.id === gameState.selectedStrategy) || PHASE_STRATEGIES[2];
+    document.getElementById('current-strategy-icon').textContent = strat.icon;
+    document.getElementById('current-strategy-name').textContent = strat.name;
+    document.getElementById('current-strategy-desc').textContent = strat.desc;
+
+    // 計算距離下一個 10 日倍數調整日還有幾天
+    const rem = gameState.daysLeft % 10;
+    const daysToNextChange = gameState.daysLeft === 0 ? 0 : (rem === 0 ? 10 : rem);
+    const badgeEl = document.getElementById('phase-countdown-badge');
+    if (gameState.daysLeft === 0) {
+        badgeEl.textContent = '已結束';
+    } else {
+        badgeEl.textContent = `${daysToNextChange} 天後更換`;
+    }
+}
+
+function renderStatsPanel() {
+    const totalGrade = getEstimatedTotalGrade();
+    document.getElementById('est-total-score').textContent = totalGrade;
+    document.getElementById('est-tier-badge').textContent = getTierLabel(totalGrade);
+
+    const acadContainer = document.getElementById('academic-stats-container');
+    acadContainer.innerHTML = ACADEMIC_META.map(item => {
+        const val = clampStat(gameState.stats[item.key]);
+        const grade = scoreToGrade(val);
+        return `
+            <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="font-bold text-slate-700 flex items-center gap-1">
+                        <span>${item.icon}</span>
+                        <span>${item.name}</span>
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono-num font-bold text-slate-500">${val.toFixed(1)}/100</span>
+                        <span class="font-mono-num font-black px-1.5 py-0.5 rounded bg-slate-100 ${item.text}">${grade} 級</span>
+                    </div>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="stat-bar-fill h-full ${item.color} rounded-full" style="width: ${val}%"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const traitContainer = document.getElementById('trait-stats-container');
+    traitContainer.innerHTML = TRAIT_META.map(item => {
+        const val = clampStat(gameState.stats[item.key]);
+        const isLowStamina = item.key === 'stamina' && val < 12;
+        return `
+            <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="font-bold ${isLowStamina ? 'text-rose-600' : 'text-slate-700'} flex items-center gap-1">
+                        <span>${item.icon}</span>
+                        <span>${item.name}</span>
+                    </span>
+                    <span class="font-mono-num font-bold ${isLowStamina ? 'text-rose-600' : 'text-slate-600'}">${val.toFixed(1)} / 100</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="stat-bar-fill h-full ${isLowStamina ? 'bg-rose-500' : item.color} rounded-full" style="width: ${val}%"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const warningEl = document.getElementById('health-warning');
+    if (gameState.stats.stamina < 12) {
+        warningEl.classList.remove('hidden');
+    } else {
+        warningEl.classList.add('hidden');
+    }
+}
+
+function renderDexBadge() {
+    const count = gameState.unlockedCareers.length;
+    document.getElementById('dex-progress-badge').textContent = `${count}/100`;
+}
+
+// 渲染當日事件卡片（主畫面焦點）
+function renderEvent(ev) {
+    if (!ev) return;
+    gameState.currentEvent = ev;
+    gameState.eventResolved = false;
+    gameState.isResolving = false;
+
+    const dayNum = Math.min(100, Math.max(1, 100 - gameState.daysLeft + 1));
+    document.getElementById('event-category-tag').textContent = ev.category;
+    document.getElementById('event-day-label').textContent = `DAY ${dayNum} / 100`;
+    document.getElementById('event-title').textContent = ev.title;
+    document.getElementById('event-desc').textContent = ev.desc;
+
+    // 重置按鈕與戰報狀態
+    document.getElementById('event-outcome-box').classList.add('hidden');
+    document.getElementById('check-result-banner').classList.add('hidden');
+    const nextBtn = document.getElementById('btn-next-day');
+    nextBtn.disabled = true;
+    nextBtn.innerHTML = gameState.daysLeft === 1
+        ? '<span>🎓 參加學測正式考試</span><span>➔</span>'
+        : '<span>進入下一天</span><span>➔</span>';
+
+    document.getElementById('action-hint-text').textContent = '💡 請先點擊上方任一選項完成今日抉擇';
+    document.getElementById('action-hint-text').className = 'text-xs font-bold text-indigo-600';
+
+    const choicesEl = document.getElementById('event-choices');
+    choicesEl.innerHTML = ev.choices.map((ch, idx) => {
+        let checkTag = '';
+        if (ch.check) {
+            const rawStat = gameState.stats[ch.check.stat] !== undefined ? gameState.stats[ch.check.stat] : 25;
+            const curStatVal = Math.round(rawStat);
+            const passRate = Math.min(98, Math.max(15, Math.round(((curStatVal + 20 - ch.check.threshold) / 20) * 100)));
+            checkTag = `
+                <span class="inline-flex items-center gap-1 text-[11px] font-mono-num font-bold px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200">
+                    🎲 [${ch.check.label}] 門檻 ${ch.check.threshold} (目前 ${curStatVal}｜勝率約 ${passRate}%)
+                </span>
+            `;
+        } else {
+            checkTag = `
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-600">
+                    ✓ 穩健行動
+                </span>
+            `;
+        }
+        return `
+            <button onclick="resolveChoice(${idx})" class="w-full text-left p-3.5 sm:p-4 rounded-2xl bg-white hover:bg-indigo-50/70 border-2 border-slate-200 hover:border-indigo-500 transition flex flex-wrap items-center justify-between gap-2 group active:scale-99 shadow-xs">
+                <span class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-indigo-900 flex items-center gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-indigo-50 group-hover:bg-indigo-600 group-hover:text-white text-indigo-700 font-mono-num text-xs font-black flex items-center justify-center shrink-0 transition">${idx + 1}</span>
+                    <span>${ch.text}</span>
+                </span>
+                ${checkTag}
+            </button>
+        `;
+    }).join('');
+}
+
+// 處理玩家點擊事件選項與動態骰點檢定（加入防連點鎖）
+function resolveChoice(choiceIdx, isAuto = false) {
+    if (gameState.isResolving || gameState.eventResolved || !gameState.currentEvent || gameState.isGameOver) return;
+    const choice = gameState.currentEvent.choices[choiceIdx];
+    if (!choice) return;
+
+    gameState.isResolving = true;
+    gameState.eventResolved = true;
+
+    let finalNarrative = '';
+    let rawDeltas = {};
+    let checkInfo = null;
+
+    if (choice.check) {
+        const rawStat = gameState.stats[choice.check.stat] !== undefined ? gameState.stats[choice.check.stat] : 25;
+        const statVal = Math.round(rawStat);
+        const dice = Math.floor(Math.random() * 20) + 1;
+        const total = statVal + dice;
+        const threshold = choice.check.threshold;
+
+        if (dice >= 19 || total >= threshold + 12) {
+            checkInfo = {
+                formula: `${choice.check.label}：${statVal} + 🎲${dice} = ${total} (門檻 ${threshold})`,
+                badge: '✨ 大成功！',
+                badgeClass: 'bg-purple-100 text-purple-800 border border-purple-300'
+            };
+            finalNarrative = choice.onCritical.msg;
+            rawDeltas = choice.onCritical.delta;
+        } else if (total >= threshold) {
+            checkInfo = {
+                formula: `${choice.check.label}：${statVal} + 🎲${dice} = ${total} (門檻 ${threshold})`,
+                badge: '✅ 檢定成功',
+                badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+            };
+            finalNarrative = choice.onSuccess.msg;
+            rawDeltas = choice.onSuccess.delta;
+        } else {
+            checkInfo = {
+                formula: `${choice.check.label}：${statVal} + 🎲${dice} = ${total} (門檻 ${threshold})`,
+                badge: '❌ 檢定失敗',
+                badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300'
+            };
+            finalNarrative = choice.onFail.msg;
+            rawDeltas = choice.onFail.delta;
+        }
+    } else {
+        finalNarrative = `你選擇了「${choice.text}」，度過了充實的一段時光。`;
+        rawDeltas = choice.delta || {};
+    }
+
+    const appliedDeltas = applyStatDeltas(rawDeltas);
+    renderStatsPanel();
+
+    // 鎖定選項外觀並解鎖「進入下一天」按鈕
+    const btns = document.getElementById('event-choices').querySelectorAll('button');
+    btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === choiceIdx) {
+            b.classList.add('border-indigo-600', 'bg-indigo-50');
+        } else {
+            b.classList.add('opacity-40');
+        }
+    });
+
+    if (!gameState.isGameOver) {
+        document.getElementById('btn-next-day').disabled = false;
+        document.getElementById('action-hint-text').textContent = gameState.daysLeft === 1
+            ? '✅ 考前最後抉擇完成！點擊右側「參加學測正式考試」迎戰放榜'
+            : '✅ 今日抉擇已完成！點擊右側「進入下一天」繼續';
+        document.getElementById('action-hint-text').className = 'text-xs font-bold text-emerald-700';
+    }
+
+    // 顯示戰報區
+    const outcomeBox = document.getElementById('event-outcome-box');
+    const checkBanner = document.getElementById('check-result-banner');
+    outcomeBox.classList.remove('hidden');
+
+    if (checkInfo) {
+        checkBanner.classList.remove('hidden');
+        document.getElementById('check-formula-text').textContent = checkInfo.formula;
+        const badgeEl = document.getElementById('check-badge');
+        badgeEl.textContent = checkInfo.badge;
+        badgeEl.className = `text-xs sm:text-sm font-black px-3 py-0.5 rounded-full ${checkInfo.badgeClass}`;
+    } else {
+        checkBanner.classList.add('hidden');
+    }
+
+    document.getElementById('outcome-narrative').textContent = finalNarrative;
+
+    const deltaContainer = document.getElementById('outcome-stat-deltas');
+    const deltaEntries = Object.entries(appliedDeltas);
+    deltaContainer.innerHTML = deltaEntries.length > 0
+        ? deltaEntries.map(([k, v]) => {
+            const isPos = v > 0;
+            return `<span class="font-mono-num text-xs font-bold px-2.5 py-0.5 rounded-lg ${isPos ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                ${getStatDisplayName(k)} ${isPos ? '+' + v.toFixed(1) : v.toFixed(1)}
+            </span>`;
+        }).join('')
+        : `<span class="text-xs font-bold text-slate-400">數值已達上限或維持平穩</span>`;
+
+    const strat = PHASE_STRATEGIES.find(s => s.id === gameState.selectedStrategy) || PHASE_STRATEGIES[2];
+    document.getElementById('passive-stat-note').textContent = `（推進明日時將結算「${strat.name}」微幅被動）`;
+
+    if (!isAuto) {
+        addLog(`【${gameState.currentEvent.title}】${checkInfo ? checkInfo.badge + ' ' : ''}${finalNarrative}`);
+    }
+
+    gameState.isResolving = false;
+}
+
+function addLog(text) {
+    const logContainer = document.getElementById('adventure-log');
+    const entry = document.createElement('div');
+    entry.className = 'p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-600 leading-snug';
+    const dayTag = gameState.daysLeft === 0 ? '終章' : `倒數 ${gameState.daysLeft} 天`;
+    entry.innerHTML = `<span class="font-mono-num font-bold text-indigo-600 mr-1.5">[${dayTag}]</span>${text}`;
+    logContainer.prepend(entry);
+}
+
+/**
+ * ============================================================================
+ * 6. 每 10 天階段方針規劃 Modal 邏輯
+ * ============================================================================
+ */
+function openPhaseStrategyModal() {
+    gameState.tempModalStrategy = gameState.selectedStrategy;
+    const d = gameState.daysLeft;
+    const nextChangeDay = Math.max(0, d - 10);
+
+    document.getElementById('phase-modal-badge').textContent = `🗓️ 倒數第 ${d} 天・新階段方針規劃`;
+    document.getElementById('phase-next-day-label').textContent = nextChangeDay === 0 ? '學測決戰日' : `倒數第 ${nextChangeDay} 天`;
+
+    renderPhaseModalOptions();
+    document.getElementById('phase-strategy-modal').classList.remove('hidden');
+}
+
+function selectModalStrategy(id) {
+    gameState.tempModalStrategy = id;
+    renderPhaseModalOptions();
+}
+
+function renderPhaseModalOptions() {
+    const container = document.getElementById('phase-strategy-options');
+    container.innerHTML = PHASE_STRATEGIES.map(st => {
+        const active = gameState.tempModalStrategy === st.id;
+        return `
+            <button onclick="selectModalStrategy('${st.id}')" 
+                class="text-left p-3.5 rounded-2xl border-2 transition flex flex-col justify-between
+                ${active 
+                    ? 'border-indigo-600 bg-indigo-50/80 shadow-sm' 
+                    : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50'}">
+                <div class="flex items-center justify-between w-full mb-1.5">
+                    <span class="font-black text-sm ${active ? 'text-indigo-900' : 'text-slate-800'} flex items-center gap-1.5">
+                        <span class="text-lg">${st.icon}</span>
+                        <span>${st.name}</span>
+                    </span>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-500'}">${st.tag}</span>
+                </div>
+                <p class="text-xs leading-relaxed ${active ? 'text-indigo-800 font-medium' : 'text-slate-500'}">${st.desc}</p>
+            </button>
+        `;
+    }).join('');
+}
+
+function confirmPhaseStrategy() {
+    gameState.selectedStrategy = gameState.tempModalStrategy;
+    document.getElementById('phase-strategy-modal').classList.add('hidden');
+    const strat = PHASE_STRATEGIES.find(s => s.id === gameState.selectedStrategy);
+    addLog(`🧭 確立本旬（未來10天）重心方針：【${strat.name}】`);
+    renderAll();
+    showToast(`🧭 已設定本旬重心：${strat.name}`);
+}
+
+/**
+ * ============================================================================
+ * 7. 時間推進引擎（推進 1 天 / 快進至下次重心調整日 / 模擬考 / 結局）
+ * ============================================================================
+ */
+function hasOpenBlockingModal() {
+    const ids = ['phase-strategy-modal', 'mock-exam-modal', 'ending-modal', 'confirm-modal'];
+    return ids.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+    });
+}
+
+function stepSingleDay(isFastMode = false) {
+    if (gameState.isGameOver || gameState.daysLeft <= 0) return true;
+
+    // 若快進模式下事件尚未解決，自動選第一個選項
+    if (!gameState.eventResolved && gameState.currentEvent) {
+        if (!isFastMode) return true; // 手動模式下必須先點選事件選項
+        resolveChoice(0, true);
+    }
+
+    // 1. 結算當日「10日階段重心」的微幅被動成長（受專注力小幅微調並四捨五入至小數點後一位）
+    const strat = PHASE_STRATEGIES.find(s => s.id === gameState.selectedStrategy) || PHASE_STRATEGIES[2];
+    const baseDeltas = strat.apply();
+    const focusFactor = 1 + (gameState.stats.focus - 30) * 0.003;
+
+    const finalDeltas = {};
+    for (const [k, v] of Object.entries(baseDeltas)) {
+        if (['chi', 'eng', 'math', 'sci', 'soc'].includes(k) && v > 0) {
+            finalDeltas[k] = roundOneDecimal(v * focusFactor);
+        } else {
+            finalDeltas[k] = roundOneDecimal(v);
+        }
+    }
+    applyStatDeltas(finalDeltas);
+
+    // 2. 扣除倒數天數
+    gameState.daysLeft = Math.max(0, gameState.daysLeft - 1);
+
+    // 3. 體力歸零強制休養機制（低幅度回復，並於快進時安全停下提醒）
+    let triggeredExhaustion = false;
+    if (gameState.stats.stamina <= 0) {
+        triggeredExhaustion = true;
+        applyStatDeltas({ stamina: 14, mindset: -2.0, focus: -1.5 });
+        addLog(`⚠️ 過度疲勞體力耗盡！強制在保健室休養一天，體力恢復至 14.0，心態略受影響。`);
+        showToast('⚠️ 體力歸零！已強制休養恢復體力');
+    }
+
+    // 4. 檢查是否抵達學測第 0 天
+    if (gameState.daysLeft <= 0) {
+        gameState.daysLeft = 0;
+        gameState.isGameOver = true;
+        renderAll();
+        triggerFinalGSAT();
+        return true;
+    }
+
+    // 5. 準備明日隨機事件並刷新全畫面
+    const nextEv = drawNextUniqueEvent();
+    renderEvent(nextEv);
+    renderAll();
+
+    // 6. 檢查是否抵達全國模擬考日 (倒數 75、50、25 天)
+    // 注意：第 50 天同時也是 10 的倍數，先顯示模擬考成績單，關閉後於 closeMockExamModal() 接續開啟 10 日方針規劃
+    if (gameState.daysLeft === 75 || gameState.daysLeft === 50 || gameState.daysLeft === 25) {
+        const examNum = gameState.daysLeft === 75 ? '第一次' : (gameState.daysLeft === 50 ? '第二次' : '第三次');
+        triggerMockExam(examNum);
+        return true;
+    }
+
+    // 7. 檢查是否抵達每 10 天的階段方針更換日 (90, 80, 70, 60, 40, 30, 20, 10)
+    if (gameState.daysLeft % 10 === 0 && gameState.daysLeft > 0) {
+        openPhaseStrategyModal();
+        return true;
+    }
+
+    // 若快進中觸發體力歸零休養，則安全停下讓玩家調整策略
+    if (triggeredExhaustion && isFastMode) {
+        return true;
+    }
+
+    return false;
+}
+
+function advanceDay() {
+    if (gameState.isGameOver || hasOpenBlockingModal()) return;
+    if (!gameState.eventResolved) {
+        showToast('💡 請先選擇今日校園事件的行動選項！');
+        return;
+    }
+    stepSingleDay(false);
+}
+
+// 快進至下一個 10 日重心更換日（嚴格步數上限 10 步，遇模擬考、方針調整、體力歸零或結算必定安全停下）
+function fastForwardToNextPhase() {
+    if (gameState.isGameOver || gameState.daysLeft <= 0 || hasOpenBlockingModal()) return;
+
+    const fastBtn = document.getElementById('btn-fast-phase');
+    fastBtn.disabled = true;
+
+    let steps = 0;
+    const maxSteps = 10;
+    while (steps < maxSteps && !gameState.isGameOver && gameState.daysLeft > 0) {
+        steps++;
+        const shouldStop = stepSingleDay(true);
+        if (shouldStop) break;
+    }
+
+    if (steps > 0) {
+        addLog(`⏩ 自動處理日常並快進了 ${steps} 天。`);
+    }
+
+    if (!gameState.isGameOver && gameState.daysLeft > 0) {
+        fastBtn.disabled = false;
+    }
+}
+
+/**
+ * ============================================================================
+ * 8. 三次全國模擬考系統
+ * ============================================================================
+ */
+function triggerMockExam(examName) {
+    const s = gameState.stats;
+    const mentalCheck = (s.mindset + s.focus) / 2 + (Math.random() * 16 - 8);
+    let conditionBonus = 0;
+    let conditionText = '';
+
+    if (mentalCheck >= 45) {
+        conditionBonus = 2.5;
+        conditionText = '✨ 考場心態檢定【超常發揮】：你冷靜沉著、思緒清晰，連猜題都精準命中！';
+        applyStatDeltas({ mindset: 2.0, focus: 1.5 });
+    } else if (mentalCheck >= 28) {
+        conditionBonus = 0;
+        conditionText = '✅ 考場心態檢定【正常發揮】：你穩穩寫出平時累積的實力，沒有出現低級失誤。';
+        applyStatDeltas({ mindset: 1.0 });
+    } else {
+        conditionBonus = -2.5;
+        conditionText = '💦 考場心態檢定【緊張失常】：看到難題腦袋一度空白，時間分配稍微失控。';
+        applyStatDeltas({ mindset: -1.5 });
+    }
+
+    let totalGrade = 0;
+    const rowsHtml = ACADEMIC_META.map(sub => {
+        const effScore = Math.max(0, Math.min(100, s[sub.key] + conditionBonus));
+        const grade = scoreToGrade(effScore);
+        totalGrade += grade;
+        return `
+            <div class="flex items-center justify-between text-sm">
+                <span class="font-bold text-slate-700">${sub.icon} ${sub.name}</span>
+                <div class="flex items-center gap-3">
+                    <span class="font-mono-num text-xs text-slate-400">原始能力 ${s[sub.key].toFixed(1)}</span>
+                    <span class="font-mono-num font-black ${sub.text} bg-white px-2 py-0.5 rounded border border-slate-200">${grade} 級分</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    document.getElementById('mock-exam-title').textContent = `${examName}全國模擬考成績單`;
+    document.getElementById('mock-exam-scores').innerHTML = rowsHtml + `
+        <div class="pt-2.5 mt-2 border-t border-slate-200 flex items-center justify-between">
+            <span class="font-black text-slate-800">五科總級分</span>
+            <span class="font-mono-num text-lg font-black text-rose-600">${totalGrade} / 75 級分</span>
+        </div>
+    `;
+    document.getElementById('mock-exam-comment').innerHTML = `
+        <p class="mb-1 font-bold">${conditionText}</p>
+        <p class="text-xs opacity-90">導師建議：${totalGrade >= 52 ? '保持目前節奏，針對細微弱點補強即可衝擊頂大！' : '距離學測還有時間，調整好每旬階段重心與日常抉擇就能穩步提升！'}</p>
+    `;
+
+    addLog(`📊 完成【${examName}全國模擬考】，總級分 ${totalGrade} 級分！`);
+    document.getElementById('mock-exam-modal').classList.remove('hidden');
+    renderStatsPanel();
+}
+
+function closeMockExamModal() {
+    document.getElementById('mock-exam-modal').classList.add('hidden');
+    // 若倒數 50 天同時也是 10 的倍數，關閉模考後接續開啟階段方針設定
+    if (gameState.daysLeft % 10 === 0 && gameState.daysLeft > 0) {
+        openPhaseStrategyModal();
+    }
+}
+
+/**
+ * ============================================================================
+ * 9. 第 0 天學測最終結算與 100 種職業分配
+ * ============================================================================
+ */
+function triggerFinalGSAT() {
+    const s = gameState.stats;
+    const examLuck = ((s.mindset + s.stamina) / 140) * 4 - 1.5;
+
+    const finalGrades = {
+        chi: scoreToGrade(s.chi + examLuck),
+        eng: scoreToGrade(s.eng + examLuck),
+        math: scoreToGrade(s.math + examLuck),
+        sci: scoreToGrade(s.sci + examLuck),
+        soc: scoreToGrade(s.soc + examLuck)
+    };
+    const totalGrade = finalGrades.chi + finalGrades.eng + finalGrades.math + finalGrades.sci + finalGrades.soc;
+
+    let candidates = CAREERS_DB.filter(c => totalGrade >= c.minScore);
+    if (candidates.length === 0) {
+        candidates = [CAREERS_DB[CAREERS_DB.length - 1]];
+    }
+
+    let bestCareer = candidates[0];
+    let highestMatchScore = -999;
+
+    candidates.forEach(career => {
+        let score = career.minScore * 0.9;
+        career.prefSub.forEach(subKey => {
+            score += (s[subKey] || 0) * 0.55;
+        });
+        career.prefTrait.forEach(traitKey => {
+            score += (s[traitKey] || 0) * 0.65;
+        });
+        score += Math.random() * 3.5;
+
+        if (score > highestMatchScore) {
+            highestMatchScore = score;
+            bestCareer = career;
+        }
+    });
+
+    const isNewUnlock = saveUnlockedCareer(bestCareer.id);
+    renderDexBadge();
+
+    const domainObj = DOMAINS.find(d => d.id === bestCareer.domain);
+    document.getElementById('ending-domain-label').textContent = `${domainObj.icon} ${domainObj.name}領域`;
+    document.getElementById('ending-career-title').textContent = bestCareer.title;
+    document.getElementById('ending-career-id').textContent = `圖鑑編號 #${String(bestCareer.id).padStart(3, '0')} / 100`;
+    document.getElementById('ending-career-desc').textContent = bestCareer.desc;
+    document.getElementById('ending-total-score').textContent = `總級分：${totalGrade} / 75 級`;
+    document.getElementById('ending-dex-count').textContent = `${gameState.unlockedCareers.length}/100`;
+
+    const rarityEl = document.getElementById('ending-rarity-badge');
+    const rarityMap = {
+        'SSR': { text: 'SSR 傳說頂尖職涯', cls: 'bg-purple-100 text-purple-800 border border-purple-300' },
+        'SR': { text: 'SR 菁英專業職涯', cls: 'bg-amber-100 text-amber-800 border border-amber-300' },
+        'R': { text: 'R 實力中堅職涯', cls: 'bg-sky-100 text-sky-800 border border-sky-300' },
+        'N': { text: 'N 職人生活職涯', cls: 'bg-slate-100 text-slate-700 border border-slate-300' }
+    };
+    rarityEl.textContent = rarityMap[bestCareer.rarity].text;
+    rarityEl.className = `px-2.5 py-0.5 rounded-md text-xs font-black ${rarityMap[bestCareer.rarity].cls}`;
+
+    const newBadge = document.getElementById('ending-new-unlock');
+    if (isNewUnlock) {
+        newBadge.classList.remove('hidden');
+    } else {
+        newBadge.classList.add('hidden');
+    }
+
+    document.getElementById('ending-subject-grid').innerHTML = ACADEMIC_META.map(sub => `
+        <div class="bg-white rounded-xl p-2 border border-slate-200">
+            <span class="text-xs text-slate-500 block">${sub.name}</span>
+            <span class="font-mono-num text-lg font-black ${sub.text}">${finalGrades[sub.key]}</span>
+        </div>
+    `).join('');
+
+    document.getElementById('btn-next-day').disabled = true;
+    document.getElementById('btn-fast-phase').disabled = true;
+
+    addLog(`🎓 【學測放榜】總級分 ${totalGrade} 級分，最終成為「${bestCareer.title}」！`);
+    document.getElementById('ending-modal').classList.remove('hidden');
+}
+
+/**
+ * ============================================================================
+ * 9. 百職圖鑑彈窗系統
+ * ============================================================================
+ */
+function openDexModal() {
+    renderDexModal();
+    document.getElementById('dex-modal').classList.remove('hidden');
+}
+
+function closeDexModal() {
+    document.getElementById('dex-modal').classList.add('hidden');
+}
+
+function setDexFilter(domainId) {
+    gameState.dexFilter = domainId;
+    renderDexModal();
+}
+
+function renderDexModal() {
+    const unlockedSet = new Set(gameState.unlockedCareers);
+    const totalUnlocked = unlockedSet.size;
+    document.getElementById('dex-modal-counter').textContent = `${totalUnlocked} / 100 (${totalUnlocked}%)`;
+
+    // 渲染領域篩選 Tabs
+    const tabsEl = document.getElementById('dex-domain-tabs');
+    const allBtn = `
+        <button onclick="setDexFilter('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${gameState.dexFilter === 'ALL' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            全部領域 (${totalUnlocked}/100)
+        </button>
+    `;
+    const domainBtns = DOMAINS.map(d => {
+        const domainCareers = CAREERS_DB.filter(c => c.domain === d.id);
+        const domainUnlocked = domainCareers.filter(c => unlockedSet.has(c.id)).length;
+        const active = gameState.dexFilter === d.id;
+        return `
+            <button onclick="setDexFilter('${d.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                ${d.icon} ${d.name} (${domainUnlocked}/10)
+            </button>
+        `;
+    }).join('');
+    tabsEl.innerHTML = allBtn + domainBtns;
+
+    // 篩選顯示職業卡片
+    const list = gameState.dexFilter === 'ALL' 
+        ? CAREERS_DB 
+        : CAREERS_DB.filter(c => c.domain === gameState.dexFilter);
+
+    const gridEl = document.getElementById('dex-grid-container');
+    gridEl.innerHTML = list.map(c => {
+        const isUnlocked = unlockedSet.has(c.id);
+        const dObj = DOMAINS.find(d => d.id === c.domain);
+        const numStr = `#${String(c.id).padStart(3, '0')}`;
+
+        if (isUnlocked) {
+            return `
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="font-mono-num text-xs font-bold text-slate-400">${numStr}・${dObj.icon} ${dObj.name}</span>
+                            <span class="text-[11px] font-black px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${c.rarity}</span>
+                        </div>
+                        <h4 class="font-black text-base text-slate-800 mb-1.5">${c.title}</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">${c.desc}</p>
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>建議門檻：${c.minScore} 級分以上</span>
+                        <span class="text-emerald-600 font-bold">✓ 已達成</span>
+                    </div>
+                </div>
+            `;
+        } else {
+            // 未解鎖提示線索
+            const subHints = c.prefSub.map(k => getStatDisplayName(k)).join('、') || '全科均衡';
+            const traitHints = c.prefTrait.map(k => getStatDisplayName(k)).join('、') || '隨遇而安';
+            return `
+                <div class="bg-slate-100/70 rounded-2xl p-4 border border-dashed border-slate-300 flex flex-col justify-between opacity-80">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="font-mono-num text-xs font-bold text-slate-400">${numStr}・${dObj.icon} ${dObj.name}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-500">未解鎖</span>
+                        </div>
+                        <h4 class="font-black text-base text-slate-400 mb-1.5">？？？ 神秘職業</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            💡 解鎖線索：需累積約 <span class="font-bold text-slate-600">${c.minScore} 級分</span>，並培養「${subHints}」與「${traitHints}」特質。
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-200/70 text-[11px] text-slate-400">
+                        稀有度等級：${c.rarity}
+                    </div>
+                </div>
+            `;
+        }
+    }).join('');
+}
+
+/**
+ * ============================================================================
+ * 10. 重來與初始化流程
+ * ============================================================================
+ */
+function confirmRestart() {
+    document.getElementById('confirm-modal').classList.remove('hidden');
+}
+
+function closeConfirmModal() {
+    document.getElementById('confirm-modal').classList.add('hidden');
+}
+
+function restartGame() {
+    closeConfirmModal();
+    document.getElementById('ending-modal').classList.add('hidden');
+    document.getElementById('mock-exam-modal').classList.add('hidden');
+    document.getElementById('phase-strategy-modal').classList.add('hidden');
+
+    gameState.daysLeft = 100;
+    gameState.selectedStrategy = 'all_round';
+    gameState.tempModalStrategy = 'all_round';
+    gameState.isGameOver = false;
+    gameState.eventResolved = false;
+    gameState.isResolving = false;
+    gameState.usedEventIndices = [];
+    gameState.stats = { ...INITIAL_STATS };
+
+    document.getElementById('btn-next-day').disabled = true;
+    document.getElementById('btn-fast-phase').disabled = false;
+    document.getElementById('adventure-log').innerHTML = '';
+
+    // 起始誓師大會固定首日事件（低幅度數值回饋）
+    renderEvent({
+        category: '📌 誓師起點',
+        title: '倒數第 100 天的誓師大會',
+        desc: '黑板右上角寫上了紅色的「100」。班導師在台上慷慨激昂地發下衝刺計畫表，教室裡瀰漫著緊張又帶點興奮的氣氛。你決定如何開啟這百日征途的第一步？',
+        choices: [
+            {
+                text: '寫下明確目標大學並貼在桌前，燃起穩健鬥志！',
+                delta: { mindset: 2.0, focus: 1.5 }
+            },
+            {
+                text: '跟死黨互相擊掌約定一起考上理想科系！',
+                delta: { social: 1.8, mindset: 1.5, stamina: 1.0 }
+            },
+            {
+                text: '立刻翻開歷屆試題本，先寫一回摸底測試實力',
+                delta: { chi: 0.6, eng: 0.6, math: 0.6, sci: 0.6, soc: 0.6, stamina: -1.0 }
+            }
+        ]
+    });
+
+    addLog('📓 學測倒數 100 天正式開始！請先設定首個 10 日階段重心，並完成今日校園抉擇。');
+    renderAll();
+
+    // 第 100 天起始跳出「10日階段方針規劃面板」
+    openPhaseStrategyModal();
+}
+
+function showToast(msg) {
+    const toast = document.getElementById('toast-box');
+    document.getElementById('toast-msg').textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 2600);
+}
+
+// 網頁載入啟動
+window.onload = function () {
+    loadUnlockedCareers();
+    restartGame();
+};
+</script>
+</body>
+</html>
